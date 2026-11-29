@@ -293,21 +293,27 @@ class Incident(Base):
             }
 
     def to_trace_dict(self) -> dict:
+        from app.utils.signature import resolve_user_signature, generate_default_cursive_signature
         creator_name = _clean_str(self.creator.full_name or self.creator.username) if self.creator else 'Sistema'
         creator_role = (self.creator.role or 'Usuario') if self.creator else 'Sistema'
         creator_doc = (self.creator.document_id or '') if self.creator else ''
-        creator_sig = (self.creator.signature_path or '') if self.creator else ''
+        creator_sig = resolve_user_signature(self.creator) if self.creator else ''
         closed_by_name = _clean_str(self.closed_by.full_name or self.closed_by.username) if (self.is_technically_closed and self.closed_by) else ('Técnico de Mantenimiento' if self.is_technically_closed else 'Pendiente de Cierre')
         closed_by_role = (self.closed_by.role or 'Empresa de Mantenimiento') if (self.is_technically_closed and self.closed_by) else ('Empresa de Mantenimiento' if self.is_technically_closed else '')
         closed_by_doc = (self.closed_by.document_id or '') if (self.is_technically_closed and self.closed_by) else ''
-        closed_by_sig = (self.closed_by.signature_path or '') if (self.is_technically_closed and self.closed_by) else ''
+        if self.is_technically_closed:
+            closed_by_sig = resolve_user_signature(self.closed_by) if self.closed_by else ''
+            if not closed_by_sig:
+                closed_by_sig = generate_default_cursive_signature(closed_by_name or 'Empresa de Mantenimiento', 'seed_sig_mantenimiento_cierre.png')
+        else:
+            closed_by_sig = ''
         val_user = self.validator
         if self.is_validated:
             validator_name = _clean_str(val_user.full_name or val_user.username) if val_user else 'Oficial Validador Policial'
             validator_badge = _clean_str(val_user.badge_number or '1234') if val_user else '1234'
             validator_doc = (val_user.document_id or '') if val_user else ''
             validator_role = (val_user.role or 'Validador') if val_user else 'Validador'
-            validator_sig = (val_user.signature_path or '') if val_user else ''
+            validator_sig = resolve_user_signature(val_user) if val_user else ''
         else:
             validator_name = ''
             validator_badge = ''

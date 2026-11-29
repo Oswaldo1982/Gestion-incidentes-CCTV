@@ -1185,7 +1185,7 @@ def demo_quick_login(
             "role": "Supervisor",
             "document_id": "9000000003",
             "badge_number": None,
-            "signature_path": None,
+            "signature_path": "/static/uploads/signatures/seed_sig_15_supervisor.png",
         },
         "mantenimiento": {
             "username": "mantenimiento_demo",
@@ -1194,7 +1194,7 @@ def demo_quick_login(
             "role": "Empresa de Mantenimiento",
             "document_id": "9000000004",
             "badge_number": None,
-            "signature_path": None,
+            "signature_path": "/static/uploads/signatures/seed_sig_16_empresa_de_mantenimiento.png",
         },
     }
 

@@ -291,6 +291,7 @@ class Maintenance(Base):
                 return f"En curso ({minutes}m)"
 
     def to_trace_dict(self) -> dict:
+        from app.utils.signature import resolve_user_signature, generate_default_cursive_signature
         creator_name = _clean_str(self.creator.full_name or self.creator.username) if self.creator else 'Sistema'
         closed_by_name = _clean_str(self.completed_by.full_name or self.completed_by.username) if self.completed_by else ('Técnico de Mantenimiento' if self.completed_date else 'Pendiente de Cierre')
         val_user = self.validator
@@ -299,7 +300,7 @@ class Maintenance(Base):
             validator_badge = _clean_str(val_user.badge_number or '1234') if val_user else '1234'
             validator_doc = (val_user.document_id or '') if val_user else ''
             validator_role = (val_user.role or 'Validador') if val_user else 'Validador'
-            validator_sig = (val_user.signature_path or '') if val_user else ''
+            validator_sig = resolve_user_signature(val_user) if val_user else ''
         else:
             validator_name = ''
             validator_badge = ''
@@ -310,9 +311,14 @@ class Maintenance(Base):
         p_stat = self.proactive_status
 
         creator_doc = (self.creator.document_id or '') if self.creator else ''
-        creator_sig = (self.creator.signature_path or '') if self.creator else ''
+        creator_sig = resolve_user_signature(self.creator) if self.creator else ''
         completed_by_doc = (self.completed_by.document_id or '') if self.completed_by else ''
-        completed_by_sig = (self.completed_by.signature_path or '') if self.completed_by else ''
+        if self.completed_by:
+            completed_by_sig = resolve_user_signature(self.completed_by)
+        elif self.completed_date or self.status in ['Pendiente de Validación', 'Pendiente de Validacion', 'Validado / Conforme', 'Conforme / Validado']:
+            completed_by_sig = generate_default_cursive_signature(closed_by_name or 'Empresa de Mantenimiento', 'seed_sig_mantenimiento_cierre.png')
+        else:
+            completed_by_sig = ''
 
         if self.actions_taken:
             actions_desc = self.actions_taken

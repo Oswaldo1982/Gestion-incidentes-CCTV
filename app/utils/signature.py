@@ -127,22 +127,72 @@ def generate_default_cursive_signature(display_name: str, filename: str) -> str:
     img.save(filepath, format="PNG")
     return f"/static/uploads/signatures/{filename}"
 
+def resolve_user_signature(user: Optional[Any]) -> str:
+    """
+    Obtiene la URL de la firma del usuario para la interfaz web (Trazabilidad) o PDF.
+    Garantiza que el archivo físico exista en disco; si no existe, lo genera automáticamente.
+    """
+    if not user:
+        return ""
+    sig_path = getattr(user, "signature_path", None)
+    u_name = getattr(user, "full_name", None) or getattr(user, "username", "Usuario")
+    u_id = getattr(user, "id", 0)
+    role_slug = (getattr(user, "role", "usuario") or "usuario").replace(" ", "_").lower()
+    fallback_fn = f"seed_sig_{u_id}_{role_slug}.png"
+
+    if sig_path:
+        clean_disk_path = sig_path.lstrip("/\\")
+        if os.path.exists(clean_disk_path):
+            return sig_path
+        # Si la ruta no existe físicamente en el disco, generarla con ese mismo nombre
+        fn = os.path.basename(clean_disk_path) or fallback_fn
+        try:
+            return generate_default_cursive_signature(u_name, fn)
+        except Exception as e:
+            logger.warning(f"No se pudo autogenerar firma {fn}: {e}")
+
+    # Si no tenía signature_path o falló, generar firma estándar
+    try:
+        url = generate_default_cursive_signature(u_name, fallback_fn)
+        try:
+            user.signature_path = url
+        except Exception:
+            pass
+        return url
+    except Exception as e:
+        logger.warning(f"Error generando firma fallback para {u_name}: {e}")
+        return ""
+
 def ensure_seed_signatures(db):
     """
     Asigna una firma representativa inicial a las cuentas del sistema
-    que aún no cuenten con una registrada, para que los informes y actas oficiales
-    muestren inmediatamente el respaldo gráfico.
+    que aún no cuenten con una registrada, o cuyo archivo no exista físicamente en disco,
+    para que los informes, modales de trazabilidad y actas oficiales
+    muestren inmediatamente el respaldo gráfico tanto en local como en Railway.
     """
     from app.models.user import User
     users = db.query(User).all()
     updated = False
     for u in users:
+        clean_name = u.full_name or u.username
+        role_slug = (u.role or "usuario").replace(' ', '_').lower()
+        target_fn = f"seed_sig_{u.id}_{role_slug}.png"
+        target_path = os.path.join(SIGNATURES_DIR, target_fn)
+
         if not u.signature_path:
-            clean_name = u.full_name or u.username
-            fn = f"seed_sig_{u.id}_{u.role.replace(' ', '_').lower()}.png"
-            sig_url = generate_default_cursive_signature(clean_name, fn)
+            sig_url = generate_default_cursive_signature(clean_name, target_fn)
             u.signature_path = sig_url
             updated = True
+        else:
+            existing_rel = u.signature_path.lstrip("/\\")
+            if not os.path.exists(existing_rel):
+                filename = os.path.basename(existing_rel)
+                if not filename or filename.endswith(('.db', '.txt')):
+                    filename = target_fn
+                generate_default_cursive_signature(clean_name, filename)
+                if not os.path.exists(existing_rel):
+                    u.signature_path = generate_default_cursive_signature(clean_name, target_fn)
+                    updated = True
     if updated:
         db.commit()
 
