@@ -193,6 +193,22 @@ def ensure_seed_signatures(db):
                 if not os.path.exists(existing_rel):
                     u.signature_path = generate_default_cursive_signature(clean_name, target_fn)
                     updated = True
+    # Asegurar firmas institucionales fijas de respaldo para demo y trazabilidad
+    static_roles = [
+        ("Administrador del Sistema", "seed_sig_1_admin.png"),
+        ("Validador Policial", "seed_sig_10_validador.png"),
+        ("Supervisor de Contrato", "seed_sig_15_supervisor.png"),
+        ("Empresa de Mantenimiento", "seed_sig_16_empresa_de_mantenimiento.png"),
+        ("Empresa de Mantenimiento", "seed_sig_mantenimiento_cierre.png"),
+    ]
+    for d_name, f_name in static_roles:
+        f_path = os.path.join(SIGNATURES_DIR, f_name)
+        if not os.path.exists(f_path):
+            try:
+                generate_default_cursive_signature(d_name, f_name)
+            except Exception as e_gen:
+                logger.warning(f"Aviso generando firma estática {f_name}: {e_gen}")
+
     if updated:
         db.commit()
 
