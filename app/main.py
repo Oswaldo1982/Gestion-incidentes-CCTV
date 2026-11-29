@@ -488,14 +488,17 @@ async def lifespan(app: FastAPI):
             lic_res = ensure_all_site_licenses_initialized(db)
             print(f"[*] Licenciamiento multi-sede inicializado: {lic_res}")
         except Exception as e_lic:
+            db.rollback()
             print(f"[!] Error al inicializar licenciamiento por sitio: {e_lic}")
 
         # 6. Inicialización de firmas digitales institucionales
         try:
+            db.rollback()
             from app.utils.signature import ensure_seed_signatures
             ensure_seed_signatures(db)
             print("[*] Firmas digitales de usuarios inicializadas.")
         except Exception as e_sig:
+            db.rollback()
             print(f"[!] Error al inicializar firmas digitales: {e_sig}")
     except Exception as e:
         print(f"[!] Error durante la inicialización en lifespan: {e}")

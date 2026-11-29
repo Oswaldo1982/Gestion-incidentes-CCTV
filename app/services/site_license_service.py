@@ -6,7 +6,10 @@ import string
 import hashlib
 import datetime
 import shutil
+import logging
 from typing import Dict, Any, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 from sqlalchemy.orm import Session
 
 from reportlab.lib.pagesizes import letter
@@ -509,7 +512,6 @@ def ensure_all_site_licenses_initialized(db: Session) -> Dict[str, Any]:
                 if raw_pwd and not verify_password(raw_pwd, existing_key.password_hash):
                     existing_key.password_hash = get_password_hash(raw_pwd)
                     existing_key.password_mask = mask_password(raw_pwd)
-                    existing_key.certificate_code = year_data.get("certificate_code", existing_key.certificate_code)
 
         # 3. Garantizar que la sede oficial San Agustín cuente con Año 1 activo y vigente por 365 días
         if site_id == "san-agustin":
@@ -532,7 +534,11 @@ def ensure_all_site_licenses_initialized(db: Session) -> Dict[str, Any]:
                     k1.expires_at = now_loc + datetime.timedelta(days=365)
                     k1.password_mask = "****-****-****-8QZY"
 
-    db.commit()
+    try:
+        db.commit()
+    except Exception as e_comm:
+        db.rollback()
+        logger.warning(f"Aviso en commit de licencias: {e_comm}")
     return {
         "seeded_licenses": seeded_licenses,
         "seeded_states": seeded_states
