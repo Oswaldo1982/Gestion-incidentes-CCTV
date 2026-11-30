@@ -208,8 +208,22 @@ def ensure_golden_data_seeded(db: Session) -> bool:
         try:
             existing_u = db.query(User).filter(User.username == uname).first()
             if existing_u:
-                if uname == "mariaalejandrasantanilla@gmail.com":
+                # Si el usuario es Carlos Torres (ID 12), asegurar siempre rol Supervisor y sede San Agustín
+                if uname == "carlostorres.supervisor@gmail.com" or existing_u.id == 12:
+                    existing_u.username = "carlostorres.supervisor@gmail.com"
+                    existing_u.email = "carlostorres.supervisor@gmail.com"
+                    existing_u.full_name = "Carlos Torres"
+                    existing_u.role = "Supervisor"
+                    existing_u.assigned_site = "San Agustín (Huila)"
+                    if u.get("hashed_password"):
+                        existing_u.hashed_password = str(u.get("hashed_password"))
+                    existing_u.is_active = True
+                    existing_u.is_deleted = False
+                    existing_u.must_change_password = False
+                    db.commit()
+                elif uname == "mariaalejandrasantanilla@gmail.com":
                     existing_u.role = "Admin"
+                    existing_u.full_name = "Desarrollador Web"
                     if u.get("hashed_password"):
                         existing_u.hashed_password = str(u.get("hashed_password"))
                     existing_u.assigned_site = "Todas las Sedes"

