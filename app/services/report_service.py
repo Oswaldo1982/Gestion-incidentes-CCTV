@@ -2273,21 +2273,21 @@ def generate_validation_conformity_pdf(
 
     styles = getSampleStyleSheet()
 
-    # Estilos tipográficos ejecutivos ajustados para balance perfecto
+    # Estilos tipográficos ejecutivos ajustados para balance perfecto con membrete y logos
     title_police = ParagraphStyle(
         'TitlePolice',
         parent=styles['Normal'],
         fontName='Helvetica-Bold',
-        fontSize=11,
-        leading=14,
+        fontSize=8.5,
+        leading=11,
         textColor=colors.HexColor('#0F2942')
     )
     title_sub = ParagraphStyle(
         'TitleSub',
         parent=styles['Normal'],
         fontName='Helvetica-Bold',
-        fontSize=8,
-        leading=10.5,
+        fontSize=7.5,
+        leading=9.5,
         textColor=colors.HexColor('#1E3A8A'),
         alignment=2  # Right aligned
     )
@@ -2410,16 +2410,70 @@ def generate_validation_conformity_pdf(
     actions = (item.solution if is_incident else item.actions_taken) or "Intervención ejecutada según protocolo técnico"
     val_notes = item.validation_notes or "Revisión técnica satisfactoria y conforme a los lineamientos operativos de la Estación de Policía."
 
-    # 1. MEMBRETE OFICIAL SISTEMA CCTV
+    # 1. MEMBRETE OFICIAL SISTEMA CCTV CON LOGOS INSTITUCIONALES EN LA SECCIÓN CENTRAL
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    logo_sa_path = os.path.join(base_dir, "static", "images", "logo_san_agustin.png")
+    logo_janacis_path = os.path.join(base_dir, "static", "images", "logo_janacis.png")
+
+    # Fallbacks de búsqueda local
+    if not os.path.exists(logo_sa_path):
+        logo_sa_path = os.path.join(os.getcwd(), "static", "images", "logo_san_agustin.png")
+    if not os.path.exists(logo_janacis_path):
+        logo_janacis_path = os.path.join(os.getcwd(), "static", "images", "logo_janacis.png")
+
+    img_sa = build_proportional_rl_image(logo_sa_path, max_width=44, max_height=42) if os.path.exists(logo_sa_path) else None
+    img_janacis = build_proportional_rl_image(logo_janacis_path, max_width=56, max_height=40) if os.path.exists(logo_janacis_path) else None
+
+    # Subtabla central para los dos logos institucionales armónicamente proporcionados
+    logos_cells = []
+    col_w_logos = []
+    if img_sa:
+        logos_cells.append(img_sa)
+        col_w_logos.append(48)
+    if img_janacis:
+        logos_cells.append(img_janacis)
+        col_w_logos.append(60)
+
+    if logos_cells:
+        t_logos = Table([logos_cells], colWidths=col_w_logos)
+        t_logos.setStyle(TableStyle([
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 2),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+            ('TOPPADDING', (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+        ]))
+        center_cell = t_logos
+    else:
+        center_cell = Paragraph("", c_regular)
+
+    header_left = Paragraph(
+        "<b>Sistema Integral de Gestión de Mantenimiento CCTV</b><br/>"
+        "<font size='6.5' color='#475569'><b>SIGMC</b> - Seguridad y Videovigilancia</font>",
+        title_police
+    )
+
+    header_right = Paragraph(
+        f"<b>Informe Ejecutivo de Conformidad y Validación</b><br/>"
+        f"Acta N°: <b>ACTA-VAL-{code}</b><br/>"
+        f"Fecha Emisión: <b>{dt_validacion.strftime('%d/%m/%Y %H:%M')}</b><br/>"
+        f"Jurisdicción: <b>{current_site.get('name', 'Sede Central')}</b>",
+        title_sub
+    )
+
     header_data = [
-        [
-            Paragraph("<b>Sistema Integral de Gestión de Mantenimiento CCTV - SIGMC</b>", title_police),
-            Paragraph(f"<b>Informe Ejecutivo de Conformidad y Validación CCTV</b><br/>Acta N°: <b>ACTA-VAL-{code}</b><br/>Fecha Emisión: <b>{dt_validacion.strftime('%d/%m/%Y %H:%M')}</b><br/>Jurisdicción: <b>{current_site.get('name', 'Sede Central')}</b>", title_sub)
-        ]
+        [header_left, center_cell, header_right]
     ]
-    t_header = Table(header_data, colWidths=[285, 255])
+    t_header = Table(header_data, colWidths=[185, 155, 200])
     t_header.setStyle(TableStyle([
-        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ALIGN', (0, 0), (0, 0), 'LEFT'),
+        ('ALIGN', (1, 0), (1, 0), 'CENTER'),
+        ('ALIGN', (2, 0), (2, 0), 'RIGHT'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 1),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 1),
+        ('TOPPADDING', (0, 0), (-1, -1), 0),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
     ]))
     elements.append(t_header)
