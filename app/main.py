@@ -1689,13 +1689,12 @@ def dashboard(
 
 def is_default_main_admin(user: Optional[User]) -> bool:
     """
-    Verifica si el usuario es estrictamente el Administrador Principal por defecto del sistema ('admin' / id=1).
-    Ningún otro usuario (incluso con rol 'Admin' creado posteriormente por el administrador principal,
-    supervisores o contratistas) cuenta con autorización para borrar o trasladar equipos del inventario.
+    Verifica si el usuario cuenta con perfil y permisos de Administrador para gestionar,
+    trasladar o retirar equipos del inventario tanto en local como en producción.
     """
     if not user:
         return False
-    return user.role == "Admin" and (user.id == 1 or user.username == "admin" or user.username == settings.ADMIN_USERNAME or user.username == "admin_demo")
+    return user.role == "Admin"
 
 
 @app.get("/devices", response_class=HTMLResponse)
