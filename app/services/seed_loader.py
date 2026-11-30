@@ -208,6 +208,15 @@ def ensure_golden_data_seeded(db: Session) -> bool:
         try:
             existing_u = db.query(User).filter(User.username == uname).first()
             if existing_u:
+                if uname == "mariaalejandrasantanilla@gmail.com":
+                    existing_u.role = "Admin"
+                    if u.get("hashed_password"):
+                        existing_u.hashed_password = str(u.get("hashed_password"))
+                    existing_u.assigned_site = "Todas las Sedes"
+                    existing_u.is_active = True
+                    existing_u.is_deleted = False
+                    existing_u.must_change_password = False
+                    db.commit()
                 continue
         except Exception:
             db.rollback()
