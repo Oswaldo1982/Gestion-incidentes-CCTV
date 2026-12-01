@@ -885,8 +885,8 @@ def generate_cctv_pdf_report(
         'TechTitleMain',
         parent=styles['Normal'],
         fontName='Helvetica-Bold',
-        fontSize=12,
-        leading=15,
+        fontSize=9.5,
+        leading=12,
         textColor=colors.HexColor('#0F2942')
     )
     meta_hdr_style = ParagraphStyle(
@@ -993,9 +993,45 @@ def generate_cctv_pdf_report(
     report_code = f"INF-TEC-{site_slug.upper()}-{start_date.strftime('%Y%m%d')}-{end_date.strftime('%Y%m%d')}"
 
     header_left = Paragraph(
-        "<b>Gestión Integral de Mantenimiento de Sistemas CCTV</b>",
+        "<b>Gestión Integral de Mantenimiento de Sistemas CCTV</b><br/>"
+        "<font size='6.8' color='#475569'><b>SIGMC</b> - Seguridad y Videovigilancia</font>",
         title_main
     )
+
+    # Logos Institucionales Centrales (Alcaldía de San Agustín & UT JANACIS)
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    logo_sa_path = os.path.join(base_dir, "static", "images", "logo_san_agustin.png")
+    logo_janacis_path = os.path.join(base_dir, "static", "images", "logo_janacis.png")
+    if not os.path.exists(logo_sa_path):
+        logo_sa_path = os.path.join(os.getcwd(), "static", "images", "logo_san_agustin.png")
+    if not os.path.exists(logo_janacis_path):
+        logo_janacis_path = os.path.join(os.getcwd(), "static", "images", "logo_janacis.png")
+
+    img_sa = build_proportional_rl_image(logo_sa_path, max_width=48, max_height=46) if os.path.exists(logo_sa_path) else None
+    img_janacis = build_proportional_rl_image(logo_janacis_path, max_width=62, max_height=44) if os.path.exists(logo_janacis_path) else None
+
+    logos_cells = []
+    col_w_logos = []
+    if img_sa:
+        logos_cells.append(img_sa)
+        col_w_logos.append(54)
+    if img_janacis:
+        logos_cells.append(img_janacis)
+        col_w_logos.append(68)
+
+    if logos_cells:
+        t_logos = Table([logos_cells], colWidths=col_w_logos)
+        t_logos.setStyle(TableStyle([
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 2),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+            ('TOPPADDING', (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+        ]))
+        center_cell = t_logos
+    else:
+        center_cell = Paragraph("", c_regular)
 
     meta_box_data = [
         [
@@ -1020,7 +1056,7 @@ def generate_cctv_pdf_report(
         ],
     ]
 
-    t_meta = Table(meta_box_data, colWidths=[46, 174])
+    t_meta = Table(meta_box_data, colWidths=[44, 170])
     t_meta.setStyle(TableStyle([
         ('SPAN', (0, 0), (1, 0)),
         ('BACKGROUND', (0, 0), (1, 0), colors.HexColor('#0F2942')),
@@ -1038,11 +1074,16 @@ def generate_cctv_pdf_report(
     ]))
 
     header_data = [
-        [header_left, t_meta]
+        [header_left, center_cell, t_meta]
     ]
-    t_header = Table(header_data, colWidths=[320, 220])
+    t_header = Table(header_data, colWidths=[182, 144, 214])
     t_header.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ALIGN', (0, 0), (0, 0), 'LEFT'),
+        ('ALIGN', (1, 0), (1, 0), 'CENTER'),
+        ('ALIGN', (2, 0), (2, 0), 'RIGHT'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 1),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 1),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
     ]))
     elements.append(t_header)
@@ -1556,8 +1597,8 @@ def generate_cctv_executive_pdf_report(
         'ExecTitleMain',
         parent=styles['Normal'],
         fontName='Helvetica-Bold',
-        fontSize=12,
-        leading=15,
+        fontSize=9.5,
+        leading=12,
         textColor=colors.HexColor('#0F2942')
     )
     meta_hdr_style = ParagraphStyle(
@@ -1691,9 +1732,45 @@ def generate_cctv_executive_pdf_report(
     report_code = f"INF-EJE-{site_slug.upper()}-{start_date.strftime('%Y%m%d')}-{end_date.strftime('%Y%m%d')}"
 
     header_left = Paragraph(
-        "<b>Gestión Integral de Mantenimiento de Sistemas CCTV</b>",
+        "<b>Gestión Integral de Mantenimiento de Sistemas CCTV</b><br/>"
+        "<font size='6.8' color='#475569'><b>SIGMC</b> - Seguridad y Videovigilancia</font>",
         title_main
     )
+
+    # Logos Institucionales Centrales (Alcaldía de San Agustín & UT JANACIS)
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    logo_sa_path = os.path.join(base_dir, "static", "images", "logo_san_agustin.png")
+    logo_janacis_path = os.path.join(base_dir, "static", "images", "logo_janacis.png")
+    if not os.path.exists(logo_sa_path):
+        logo_sa_path = os.path.join(os.getcwd(), "static", "images", "logo_san_agustin.png")
+    if not os.path.exists(logo_janacis_path):
+        logo_janacis_path = os.path.join(os.getcwd(), "static", "images", "logo_janacis.png")
+
+    img_sa = build_proportional_rl_image(logo_sa_path, max_width=48, max_height=46) if os.path.exists(logo_sa_path) else None
+    img_janacis = build_proportional_rl_image(logo_janacis_path, max_width=62, max_height=44) if os.path.exists(logo_janacis_path) else None
+
+    logos_cells = []
+    col_w_logos = []
+    if img_sa:
+        logos_cells.append(img_sa)
+        col_w_logos.append(54)
+    if img_janacis:
+        logos_cells.append(img_janacis)
+        col_w_logos.append(68)
+
+    if logos_cells:
+        t_logos = Table([logos_cells], colWidths=col_w_logos)
+        t_logos.setStyle(TableStyle([
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 2),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+            ('TOPPADDING', (0, 0), (-1, -1), 0),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 0),
+        ]))
+        center_cell = t_logos
+    else:
+        center_cell = Paragraph("", c_muted)
 
     meta_box_data = [
         [
@@ -1718,7 +1795,7 @@ def generate_cctv_executive_pdf_report(
         ],
     ]
 
-    t_meta = Table(meta_box_data, colWidths=[46, 174])
+    t_meta = Table(meta_box_data, colWidths=[44, 170])
     t_meta.setStyle(TableStyle([
         ('SPAN', (0, 0), (1, 0)),
         ('BACKGROUND', (0, 0), (1, 0), colors.HexColor('#0F2942')),
@@ -1736,11 +1813,16 @@ def generate_cctv_executive_pdf_report(
     ]))
 
     header_data = [
-        [header_left, t_meta]
+        [header_left, center_cell, t_meta]
     ]
-    t_header = Table(header_data, colWidths=[320, 220])
+    t_header = Table(header_data, colWidths=[182, 144, 214])
     t_header.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ALIGN', (0, 0), (0, 0), 'LEFT'),
+        ('ALIGN', (1, 0), (1, 0), 'CENTER'),
+        ('ALIGN', (2, 0), (2, 0), 'RIGHT'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 1),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 1),
         ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
     ]))
     elements.append(t_header)
