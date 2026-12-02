@@ -11,7 +11,7 @@ import re
 import dns.resolver
 from contextlib import asynccontextmanager
 
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, cast
 from fastapi import FastAPI, Depends, Request, Form, UploadFile, File, Query, status, HTTPException, WebSocket
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
@@ -52,7 +52,7 @@ os.makedirs(os.path.join("static", "uploads"), exist_ok=True)
 
 # Inicializar motor de plantillas Jinja2 y exponer estado de Modo Demo
 templates = Jinja2Templates(directory="app/templates")
-templates.env.globals["demo_mode"] = settings.DEMO_MODE
+cast(Dict[str, Any], templates.env.globals)["demo_mode"] = settings.DEMO_MODE
 
 # Definición Oficial de Sedes Territoriales Multi-Tenant
 # Por directriz operativa inicial, San Agustín es la única sede real activa para producción.

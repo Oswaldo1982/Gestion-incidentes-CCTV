@@ -123,7 +123,7 @@ def create_user(
         verify_user_limit(db)
         
     hashed_pw = get_password_hash(user_in.password)
-    temp_expires = datetime.datetime.utcnow() + datetime.timedelta(hours=24)
+    temp_expires = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) + datetime.timedelta(hours=24)
 
     if target_user_to_reuse:
         target_user_to_reuse.username = user_in.username
