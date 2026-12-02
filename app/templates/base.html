@@ -51,9 +51,9 @@
             -moz-osx-font-smoothing: grayscale;
         }
 
-        /* Escala proporcional homogénea en todos los navegadores y densidades de pantalla (DPI) */
+        /* Escala tipográfica fluida y adaptable a cualquier pantalla (móvil, portátil, desktop Full HD, 2K y 4K) */
         html {
-            font-size: 13.5px;
+            font-size: 14px;
             -webkit-text-size-adjust: 100%;
             -moz-text-size-adjust: 100%;
             -ms-text-size-adjust: 100%;
@@ -61,28 +61,44 @@
             text-rendering: optimizeLegibility;
         }
 
-        /* Pantallas de escritorio y portátiles: proporción compacta idéntica a Edge en Chrome/Brave/Opera/Safari */
+        /* Portátiles estándar (1024px - 1599px) */
         @media (min-width: 1024px) {
-            html {
-                font-size: 13px;
-            }
-        }
-        /* Compensación automática para pantallas con escalado de sistema (125% / 150% DPI en Windows/macOS) */
-        @media (min-width: 1024px) and (max-width: 1600px) and (-webkit-min-device-pixel-ratio: 1.2),
-               (min-width: 1024px) and (max-width: 1600px) and (min-resolution: 115dpi) {
-            html {
-                font-size: 12.25px;
-            }
-        }
-        @media (min-width: 1536px) {
             html {
                 font-size: 13.5px;
             }
         }
+        /* Compensación automática para portátiles con escalado de sistema (125% / 150% DPI en Windows/macOS) */
+        @media (min-width: 1024px) and (max-width: 1599px) and (-webkit-min-device-pixel-ratio: 1.2),
+               (min-width: 1024px) and (max-width: 1599px) and (min-resolution: 115dpi) {
+            html {
+                font-size: 12.75px;
+            }
+        }
+        /* Monitores Desktop medianos y Full HD en ventana (1600px - 1919px) */
+        @media (min-width: 1600px) {
+            html {
+                font-size: 15px;
+            }
+        }
+        /* Monitores Desktop Full HD (1920px - 2559px al 100% de zoom) */
         @media (min-width: 1920px) {
             html {
-                font-size: 14.25px;
+                font-size: 16px;
             }
+        }
+        /* Monitores QHD / 2K / Ultrawide / 4K (2560px+) */
+        @media (min-width: 2560px) {
+            html {
+                font-size: 17.5px;
+            }
+        }
+
+        /* Adaptación fluida del área de trabajo a cualquier ancho de pantalla (elimina franjas vacías laterales en monitores desktop) */
+        #realtime-main-content > .max-w-7xl,
+        #realtime-main-content > .max-w-6xl,
+        #realtime-main-content > .max-w-5xl {
+            width: 100%;
+            max-width: min(100%, 2200px) !important;
         }
 
         /* Prevención del auto-zoom al enfocar campos en celulares y tabletas (iOS Safari y Android Chrome) */
@@ -632,7 +648,7 @@
         {% endif %}
 
         <!-- Page content con Fondo Azul Claro Tecnológico CCTV -->
-        <main id="realtime-main-content" class="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-6 safe-pb cctv-dashboard-grid relative">
+        <main id="realtime-main-content" class="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-5 xl:px-6 2xl:px-8 safe-pb cctv-dashboard-grid relative">
             {% block content %}{% endblock %}
         </main>
     </div>
