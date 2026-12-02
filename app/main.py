@@ -1732,20 +1732,11 @@ def devices_view(
         get_site_filter_conditions(Device, current_site)
     ).order_by(Device.id.asc()).all()
 
-    # Lista ordenada de sitios preconfigurados y adicionales existentes
-    default_sitios = [
-        "Parque Arqueológico",
-        "Colegio CRRC",
-        "Estación de Policía",
-        "Carabineros",
-        "Terminal de Transportes",
-        "Cuatro Vientos",
-        "Barrio Kennedy"
-    ]
-    ordered_sitios = list(default_sitios)
+    # Lista ordenada de sitios reales existentes en el inventario de la sede
+    ordered_sitios = []
     for d in devices_list:
-        if d.location_detail and d.location_detail not in ordered_sitios:
-            ordered_sitios.append(d.location_detail)
+        if d.location_detail and d.location_detail.strip() and d.location_detail.strip() not in ordered_sitios:
+            ordered_sitios.append(d.location_detail.strip())
 
     site_sedes = [s for s in SEDES_CATALOG if s.get("site_id") == current_site["id"]]
 
@@ -2683,25 +2674,13 @@ def incidents_view(
 
     devices_list = db.query(Device).filter(
         get_site_filter_conditions(Device, current_site)
-    ).order_by(Device.name.asc()).all()
+    ).order_by(Device.id.asc()).all()
 
-    # Extraer sitios físicos específicos del municipio activo
-    db_points = [d.location_detail.strip() for d in devices_list if d.location_detail and d.location_detail.strip()]
-    default_points = [
-        'Parque Arqueológico',
-        'Colegio CRRC',
-        'Estación de Policía',
-        'Carabineros',
-        'Terminal de Transportes',
-        'Cuatro Vientos',
-        'Barrio Kennedy'
-    ]
+    # Extraer sitios físicos específicos reales del municipio activo (preservando orden de inventario)
     physical_sites = []
-    for pt in default_points:
-        if pt not in physical_sites:
-            physical_sites.append(pt)
-    for pt in db_points:
-        if pt not in physical_sites:
+    for d in devices_list:
+        pt = d.location_detail.strip() if d.location_detail else ""
+        if pt and pt not in physical_sites:
             physical_sites.append(pt)
 
     site_sedes = [s for s in SEDES_CATALOG if s.get("site_id") == current_site["id"]]
@@ -3270,25 +3249,13 @@ def maintenance_view(
 
     devices_list = db.query(Device).filter(
         get_site_filter_conditions(Device, current_site)
-    ).order_by(Device.name.asc()).all()
+    ).order_by(Device.id.asc()).all()
 
-    # Extraer sitios físicos específicos del municipio activo
-    db_points = [d.location_detail.strip() for d in devices_list if d.location_detail and d.location_detail.strip()]
-    default_points = [
-        'Parque Arqueológico',
-        'Colegio CRRC',
-        'Estación de Policía',
-        'Carabineros',
-        'Terminal de Transportes',
-        'Cuatro Vientos',
-        'Barrio Kennedy'
-    ]
+    # Extraer sitios físicos específicos reales del municipio activo (preservando orden de inventario)
     physical_sites = []
-    for pt in default_points:
-        if pt not in physical_sites:
-            physical_sites.append(pt)
-    for pt in db_points:
-        if pt not in physical_sites:
+    for d in devices_list:
+        pt = d.location_detail.strip() if d.location_detail else ""
+        if pt and pt not in physical_sites:
             physical_sites.append(pt)
 
     devices_data = [

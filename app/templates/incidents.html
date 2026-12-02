@@ -38,7 +38,7 @@
             // Formulario reactivo para previsualización
             formFaultType: 'Falla Crítica',
             formPriority: 'Alta',
-            formPoint: 'Estación de Policía',
+            formPoint: '{{ physical_sites[0] if physical_sites else "" }}',
             formCustomPoint: '',
             formDeviceId: '',
             formDeviceText: '',

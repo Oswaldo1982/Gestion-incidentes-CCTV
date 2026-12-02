@@ -12,6 +12,7 @@ from app.models.incident import Incident
 from app.models.maintenance import Maintenance
 from app.models.event import Event
 from app.models.site import Site
+from app.models.audit import AuditLog
 from app.models.license import License, SiteLicenseKey, SiteActivationState
 from app.auth import get_password_hash
 from app.utils.timezone import get_local_now
@@ -90,6 +91,36 @@ def ensure_golden_data_seeded(db: Session) -> bool:
                     db.rollback()
     except Exception as e:
         logger.warning(f"Aviso en configuración inicial postgres: {e}")
+
+    # 0.5. Migración única: limpiar tickets/mantenimientos/equipos ficticios e instalar catálogo real V2
+    try:
+        migrated = db.query(AuditLog).filter(AuditLog.action == "CATALOG_MIGRATION_REAL_DEVICES_V2").first()
+        if not migrated:
+            db.query(Event).delete(synchronize_session=False)
+            db.query(Maintenance).delete(synchronize_session=False)
+            db.query(Incident).delete(synchronize_session=False)
+            db.query(Device).delete(synchronize_session=False)
+            db.commit()
+
+            bind_mig = db.get_bind()
+            if bind_mig and bind_mig.dialect.name == "postgresql":
+                for tbl in ["devices", "incidents", "maintenances", "events"]:
+                    try:
+                        db.execute(text(f"SELECT setval(pg_get_serial_sequence('{tbl}', 'id'), 1, false);"))
+                        db.commit()
+                    except Exception:
+                        db.rollback()
+
+            db.add(AuditLog(
+                username="system",
+                action="CATALOG_MIGRATION_REAL_DEVICES_V2",
+                details=json.dumps({"devices_seed_count": len(golden_data.get("devices", [])), "cleared_tickets": True})
+            ))
+            db.commit()
+            logger.info("[*] Migración única CATALOG_MIGRATION_REAL_DEVICES_V2 ejecutada correctamente.")
+    except Exception as e_mig:
+        db.rollback()
+        logger.warning(f"Aviso en migración única de catálogo: {e_mig}")
 
     # 1. Sembrar Licencia Maestra si no existe
     try:
@@ -344,12 +375,16 @@ def ensure_golden_data_seeded(db: Session) -> bool:
         did = d.get("id")
         dname = d.get("name")
         dsede = d.get("sede")
+        dloc = d.get("location_detail")
         try:
             existing_dev = None
             if did:
                 existing_dev = db.query(Device).filter(Device.id == did).first()
             if not existing_dev and dname and dsede:
-                existing_dev = db.query(Device).filter(Device.name == dname, Device.sede == dsede).first()
+                q_dev = db.query(Device).filter(Device.name == dname, Device.sede == dsede)
+                if dloc:
+                    q_dev = q_dev.filter(Device.location_detail == dloc)
+                existing_dev = q_dev.first()
 
             if existing_dev:
                 continue
