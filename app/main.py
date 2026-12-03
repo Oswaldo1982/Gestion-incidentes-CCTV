@@ -2836,6 +2836,10 @@ async def create_incident_web(
     else:
         dev_suffix = f" [{device_obj.name}]" if device_obj else ""
     title = f"Mantenimiento Correctivo - {fault_type} - {final_location}{dev_suffix}"
+    if len(title) > 250:
+        title = title[:247] + "..."
+    if len(final_location) > 250:
+        final_location = final_location[:247] + "..."
 
     final_description = description.strip()
     if fault_type == "Corte de fibra Optica" and clean_affected_points:
