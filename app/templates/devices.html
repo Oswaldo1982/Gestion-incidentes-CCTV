@@ -50,7 +50,7 @@
         const t = norm(deviceType);
         const sel = norm(this.selectedType);
         switch (sel) {
-            case 'nvr': return n.includes('nvr') || t === 'nvr';
+            case 'nvr': return n.includes('nvr');
             case 'servidor': return n.includes('servidor') && !n.includes('ups') && !n.includes('control de acceso') && !n.includes('cuarto');
             case 'workstation': return n.includes('workstation');
             case 'pc': return /\bpc\s*\d*/.test(n);
