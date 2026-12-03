@@ -233,19 +233,27 @@ def ensure_golden_data_seeded(db: Session) -> bool:
 
     # 3.0. Liberar unicidad previa si alguna cuenta distinta de ID 12 tiene el correo de Supervisor
     try:
-        conflict_dev = db.query(User).filter(
+        dev_existing = db.query(User).filter(User.username == "dev_support_admin").first()
+        conflicts = db.query(User).filter(
             (User.username == "mariaalejandrasantanilla@gmail.com") | (User.email == "mariaalejandrasantanilla@gmail.com"),
             User.id != 12
-        ).first()
-        if conflict_dev:
-            conflict_dev.username = "dev_support_admin"
-            conflict_dev.email = "dev_support_admin@internal.local"
-            conflict_dev.role = "Admin"
-            conflict_dev.full_name = "Desarrollador Web"
-            conflict_dev.assigned_site = "Todas las Sedes"
-            conflict_dev.is_active = True
-            conflict_dev.is_deleted = False
-            conflict_dev.must_change_password = False
+        ).all()
+        for c_user in conflicts:
+            if not dev_existing:
+                c_user.username = "dev_support_admin"
+                c_user.email = "dev_support_admin@internal.local"
+                c_user.role = "Admin"
+                c_user.full_name = "Desarrollador Web"
+                c_user.assigned_site = "Todas las Sedes"
+                c_user.is_active = True
+                c_user.is_deleted = False
+                c_user.must_change_password = False
+                dev_existing = c_user
+            elif dev_existing.id != c_user.id:
+                c_user.username = f"deleted_conflict_{c_user.id}"
+                c_user.email = f"deleted_conflict_{c_user.id}@internal.local"
+                c_user.is_active = False
+                c_user.is_deleted = True
             db.commit()
     except Exception:
         db.rollback()
