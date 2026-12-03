@@ -2742,9 +2742,10 @@ async def create_incident_web(
     request: Request,
     fault_type: str = Form("Incidente sin traslado de equipos"),
     priority: str = Form("Media"),
-    location_detail: str = Form(...),
+    location_detail: str = Form(""),
     custom_location: Optional[str] = Form(None),
     device_id: Optional[str] = Form(None),
+    affected_points: List[str] = Form(default=[]),
     affected_camera_ids: List[int] = Form(default=[]),
     description: str = Form(...),
     photo: Optional[UploadFile] = File(None),
@@ -2768,7 +2769,17 @@ async def create_incident_web(
     parsed_device_id = int(device_id) if device_id and device_id.strip() else None
 
     # Determinar sitio físico
-    final_location = custom_location.strip() if (location_detail == "Otro" and custom_location and custom_location.strip()) else location_detail.strip()
+    clean_affected_points = [p.strip() for p in affected_points if p and p.strip()]
+    if fault_type == "Corte de fibra Optica" and clean_affected_points:
+        joined_pts = ", ".join(clean_affected_points)
+        if len(joined_pts) <= 145:
+            final_location = joined_pts
+        else:
+            final_location = f"{clean_affected_points[0][:100]} (+{len(clean_affected_points) - 1} sitios)"
+    else:
+        final_location = custom_location.strip() if (location_detail == "Otro" and custom_location and custom_location.strip()) else location_detail.strip()
+        if not final_location:
+            final_location = "General"
 
     # Generación de Serial / Ticket único
     year = get_local_now().year
@@ -2787,39 +2798,45 @@ async def create_incident_web(
             device_obj = affected_cameras_list[0]
             parsed_device_id = device_obj.id
 
+    lookup_location = clean_affected_points[0] if (fault_type == "Corte de fibra Optica" and clean_affected_points) else final_location
     if not device_obj and parsed_device_id:
         device_obj = db.query(Device).filter(Device.id == parsed_device_id).first()
-    elif not device_obj and final_location:
+    elif not device_obj and lookup_location:
         device_obj = (
             db.query(Device).filter(
                 Device.sede == assigned_sede,
-                Device.location_detail.ilike(f"%{final_location}%"),
+                Device.location_detail.ilike(f"%{lookup_location}%"),
                 Device.device_type.ilike("%cámara%")
             ).first()
             or db.query(Device).filter(
                 Device.sede == assigned_sede,
-                Device.location_detail.ilike(f"%{final_location}%")
+                Device.location_detail.ilike(f"%{lookup_location}%")
             ).first()
             or db.query(Device).filter(
-                Device.location_detail.ilike(f"%{final_location}%"),
+                Device.location_detail.ilike(f"%{lookup_location}%"),
                 Device.device_type.ilike("%cámara%")
             ).first()
             or db.query(Device).filter(
-                Device.location_detail.ilike(f"%{final_location}%")
+                Device.location_detail.ilike(f"%{lookup_location}%")
             ).first()
         )
         if device_obj:
             parsed_device_id = device_obj.id
 
     # Generación automática de título de Mantenimiento Correctivo
-    if affected_cameras_list and len(affected_cameras_list) > 1:
+    if fault_type == "Corte de fibra Optica" and clean_affected_points:
+        dev_suffix = f" [{len(clean_affected_points)} punto(s) afectados]" if len(clean_affected_points) > 1 else (f" [{device_obj.name}]" if device_obj else "")
+    elif affected_cameras_list and len(affected_cameras_list) > 1:
         dev_suffix = f" [{len(affected_cameras_list)} cámaras fuera de servicio]"
     else:
         dev_suffix = f" [{device_obj.name}]" if device_obj else ""
     title = f"Mantenimiento Correctivo - {fault_type} - {final_location}{dev_suffix}"
 
     final_description = description.strip()
-    if affected_cameras_list:
+    if fault_type == "Corte de fibra Optica" and clean_affected_points:
+        pts_str = ", ".join(clean_affected_points)
+        final_description += f"\n\nPuntos de cámara fuera de servicio por corte de fibra óptica ({len(clean_affected_points)}): {pts_str}."
+    elif affected_cameras_list:
         cam_lines = ", ".join(
             f"{c.name} ({c.location_detail or c.sede})" for c in affected_cameras_list
         )
