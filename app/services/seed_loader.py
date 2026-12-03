@@ -231,12 +231,21 @@ def ensure_golden_data_seeded(db: Session) -> bool:
             db.rollback()
             logger.debug(f"Aviso sembrando site_activation_state {sa.get('site_id')}: {e_sa}")
 
-    # 3.0. Liberar unicidad previa si el usuario desarrollador tenía el correo de Supervisor
+    # 3.0. Liberar unicidad previa si alguna cuenta distinta de ID 12 tiene el correo de Supervisor
     try:
-        old_dev_by_id = db.query(User).filter(User.id == 25).first()
-        if old_dev_by_id and old_dev_by_id.username != "dev_support_admin":
-            old_dev_by_id.username = "dev_support_admin"
-            old_dev_by_id.email = "dev_support_admin@internal.local"
+        conflict_dev = db.query(User).filter(
+            (User.username == "mariaalejandrasantanilla@gmail.com") | (User.email == "mariaalejandrasantanilla@gmail.com"),
+            User.id != 12
+        ).first()
+        if conflict_dev:
+            conflict_dev.username = "dev_support_admin"
+            conflict_dev.email = "dev_support_admin@internal.local"
+            conflict_dev.role = "Admin"
+            conflict_dev.full_name = "Desarrollador Web"
+            conflict_dev.assigned_site = "Todas las Sedes"
+            conflict_dev.is_active = True
+            conflict_dev.is_deleted = False
+            conflict_dev.must_change_password = False
             db.commit()
     except Exception:
         db.rollback()
