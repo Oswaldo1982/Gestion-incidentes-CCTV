@@ -32,12 +32,10 @@
             selectedDate: '',
             selectedStatus: 'all',
             selectedFault: 'all',
-            selectedPriority: 'all',
             selectedPoint: 'all',
 
             // Formulario reactivo para previsualización
             formFaultType: 'Incidente sin traslado de equipos',
-            formPriority: 'Alta',
             formPoint: '{{ physical_sites[0] if physical_sites else "" }}',
             formCustomPoint: '',
             formDeviceId: '',
@@ -286,7 +284,6 @@
                 this.selectedDate = '';
                 this.selectedStatus = 'all';
                 this.selectedFault = 'all';
-                this.selectedPriority = 'all';
                 this.selectedPoint = 'all';
                 this.currentPage = 1;
                 this.applyFiltersAndPagination();
@@ -301,7 +298,6 @@
                 const valSt = getVal('val-status');
                 const isResolved = getVal('resolved') === 'true';
                 const fault = getVal('fault');
-                const priority = getVal('priority');
                 const point = getVal('point');
                 const searchHaystack = getVal('search');
 
@@ -348,12 +344,7 @@
                     if (norm(fault) !== norm(this.selectedFault)) return false;
                 }
 
-                // 3. Filtro de Prioridad
-                if (this.selectedPriority && this.selectedPriority !== 'all') {
-                    if (norm(priority) !== norm(this.selectedPriority)) return false;
-                }
-
-                // 4. Filtro de Punto de Cámara / Sitio Físico
+                // 3. Filtro de Punto de Cámara / Sitio Físico
                 if (this.selectedPoint && this.selectedPoint !== 'all') {
                     const normPt = norm(point);
                     const normSelPt = norm(this.selectedPoint);
@@ -675,16 +666,6 @@
                 <option value="Corte de fibra Optica">🔌 Corte de fibra Optica</option>
             </select>
 
-            <!-- Filter Prioridad -->
-            <select x-model="selectedPriority" @change="onFilterChange()"
-                class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="all">Todas las Prioridades</option>
-                <option value="Crítica">Crítica</option>
-                <option value="Alta">Alta</option>
-                <option value="Media">Media</option>
-                <option value="Baja">Baja</option>
-            </select>
-
             <!-- Filter Punto de Cámara -->
             <select x-model="selectedPoint" @change="onFilterChange()"
                 class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -716,7 +697,7 @@
 
             <!-- Botón Limpiar Filtros -->
             <button type="button" 
-                x-show="searchQuery || selectedStatus !== 'all' || selectedFault !== 'all' || selectedPriority !== 'all' || selectedPoint !== 'all' || selectedDate"
+                x-show="searchQuery || selectedStatus !== 'all' || selectedFault !== 'all' || selectedPoint !== 'all' || selectedDate"
                 @click="clearFilters()"
                 class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-slate-300 shadow-2xs">
                 <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -726,7 +707,7 @@
     </div>
 
     <!-- Indicador de Cantidad de Tickets Filtrados (debajo de la barra de filtros) -->
-    <div x-show="searchQuery || selectedStatus !== 'all' || selectedFault !== 'all' || selectedPriority !== 'all' || selectedPoint !== 'all' || selectedDate"
+    <div x-show="searchQuery || selectedStatus !== 'all' || selectedFault !== 'all' || selectedPoint !== 'all' || selectedDate"
          x-cloak
          class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-blue-50/80 border border-blue-200 rounded-xl text-xs">
         <div class="flex items-center gap-2">
@@ -753,11 +734,6 @@
             <template x-if="selectedStatus !== 'all'">
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-blue-300 text-blue-900 font-bold text-[11px] shadow-2xs">
                     <span>Estado:</span> <span x-text="selectedStatus"></span>
-                </span>
-            </template>
-            <template x-if="selectedPriority !== 'all'">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-blue-300 text-blue-900 font-bold text-[11px] shadow-2xs">
-                    <span>Prioridad:</span> <span x-text="selectedPriority"></span>
                 </span>
             </template>
             <template x-if="selectedPoint !== 'all'">
@@ -814,7 +790,6 @@
                         data-overtime="{{ 'true' if inc.is_overtime else 'false' }}"
                         data-resolution-label="{{ inc.resolution_label|e }}"
                         data-fault="{{ inc.fault_type|e if inc.fault_type else '' }}"
-                        data-priority="{{ inc.priority|e }}"
                         data-point="{{ inc.location_detail|e if inc.location_detail else '' }}"
                         data-date="{{ inc.created_at.strftime('%Y-%m-%d') if inc.created_at else '' }}"
                         data-dates="{{ (inc.created_at.strftime('%Y-%m-%d') if inc.created_at else '') ~ ' ' ~ (inc.closed_at.strftime('%Y-%m-%d') if inc.closed_at else '') ~ ' ' ~ (inc.validated_at.strftime('%Y-%m-%d') if inc.validated_at else '') }}"
@@ -827,7 +802,6 @@
                             (inc.location_detail or '') ~ ' ' ~ 
                             (inc.sede or '') ~ ' ' ~ 
                             (inc.fault_type or '') ~ ' ' ~ 
-                            (inc.priority or '') ~ ' ' ~ 
                             (inc.status or '') ~ ' ' ~ 
                             (inc.resolution_label or '') ~ ' ' ~ 
                             (inc.device.name if inc.device else '') ~ ' ' ~ 
@@ -891,14 +865,6 @@
                                         {{ inc.fault_type or 'General' }}
                                     </span>
                                     {% endif %}
-                                </div>
-
-                                <div class="flex items-center gap-1 text-[10px] text-slate-500">
-                                    <span>Prioridad:</span>
-                                    <span
-                                        class="font-bold {% if inc.priority in ['Alta', 'Crítica'] %}text-rose-600{% elif inc.priority == 'Media' %}text-amber-600{% else %}text-slate-600{% endif %}">
-                                        {{ inc.priority }}
-                                    </span>
                                 </div>
                             </div>
                         </td>
@@ -2236,13 +2202,7 @@
                             <span class="text-[10px] font-bold uppercase text-slate-400 block">Tipo de Falla & SLA</span>
                             <span class="font-bold text-slate-800 text-xs block truncate mt-0.5">{{ created_incident.fault_type }} ({{ created_incident.sla_info.limit_hours }}h)</span>
                         </div>
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                            <span class="text-[10px] font-bold uppercase text-slate-400 block">Prioridad Asignada</span>
-                            <span class="font-black text-xs block mt-0.5 {% if created_incident.priority == 'Crítica' %}text-rose-600{% elif created_incident.priority == 'Alta' %}text-amber-600{% else %}text-blue-600{% endif %}">
-                                ● {{ created_incident.priority }}
-                            </span>
-                        </div>
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <div class="col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
                             <span class="text-[10px] font-bold uppercase text-slate-400 block">Fecha y Hora de Apertura</span>
                             <span class="font-bold text-slate-800 text-xs block truncate mt-0.5">{{ created_incident.created_at.strftime('%d/%m/%Y %H:%M') }}</span>
                         </div>
