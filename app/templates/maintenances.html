@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
-{% block title %}Gestión de Mantenimiento Preventivo - CCTV{% endblock %}
-{% block page_title %}Mantenimiento Preventivo CCTV{% endblock %}
+{% block title %}Gestión de Mant. Preventivos - CCTV{% endblock %}
+{% block page_title %}Mant. Preventivos CCTV{% endblock %}
 
 {% block content %}
 <div class="space-y-6 max-w-7xl mx-auto" x-data="maintenancesComponent()">
@@ -44,6 +44,9 @@
             <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                 Plan Maestro de Mantenimiento Preventivo
             </h1>
+            <p class="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5 inline-block mt-1">
+                Mínimo cuatro veces en el año, con un intervalo no menor a tres meses entre cada mantenimiento.
+            </p>
             <p class="text-xs text-slate-500">
                 Aseguramiento continuo, verificación técnica de circuitos y certificación formal de conformidad en <strong class="text-slate-700">{{ current_site.name if current_site else 'la Sede' }}</strong>.
             </p>
@@ -839,46 +842,6 @@
                 </div>
 
                 <form action="/maintenance" method="POST" enctype="multipart/form-data" class="mt-5 space-y-4" @submit="if (!validateScheduledDate($event)) { $event.preventDefault(); }">
-                    
-                    <!-- Tipo, Frecuencia y Nivel de Prioridad -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                            <label for="maint_type" class="block text-xs font-bold text-slate-700 mb-1">
-                                Tipo de Mantenimiento *
-                            </label>
-                            <select name="type" id="maint_type" required
-                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                                <option value="Preventivo" selected>🛡️ Preventivo</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label for="maintenance_type" class="block text-xs font-bold text-slate-700 mb-1">
-                                Frecuencia / Protocolo *
-                            </label>
-                            <select name="maintenance_type" id="maintenance_type" required
-                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                                <option value="Inspección Rutinaria">Inspección Rutinaria</option>
-                                <option value="Preventivo Mensual" selected>Preventivo Mensual</option>
-                                <option value="Preventivo Trimestral">Preventivo Trimestral</option>
-                                <option value="Preventivo Semestral">Preventivo Semestral</option>
-                                <option value="Preventivo Anual Integral">Preventivo Anual Integral</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label for="priority" class="block text-xs font-bold text-slate-700 mb-1">
-                                Nivel de Prioridad *
-                            </label>
-                            <select name="priority" id="priority" required
-                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                                <option value="Baja">Baja - Estándar</option>
-                                <option value="Media" selected>Media - Ordinaria</option>
-                                <option value="Alta">Alta - Punto crítico</option>
-                                <option value="Crítica">Crítica - Circuito clave</option>
-                            </select>
-                        </div>
-                    </div>
 
                     <!-- Punto Físico de Monitoreo / Sitio -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -947,16 +910,6 @@
                         <p class="text-xs text-blue-700 mt-0.5">
                             El sistema generará el serial consecutivo <strong class="font-mono">MP-{{ current_site.name[:3]|upper if current_site else 'CCTV' }}-XXXX</strong> y creará el título técnico estructurado automáticamente al guardar.
                         </p>
-                    </div>
-
-                    <!-- Diagnóstico Previo / Hallazgos Conocidos (Opcional) -->
-                    <div>
-                        <label for="technical_findings" class="block text-xs font-bold text-slate-700 mb-1">
-                            Diagnóstico Previo o Motivo Preventivo (Opcional)
-                        </label>
-                        <input type="text" name="technical_findings" id="technical_findings"
-                               placeholder="Ej. Cámara presenta acumulación de polvo en cúpula o variación de temperatura reportada..."
-                               class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
                     </div>
 
                     <!-- Alcance y Descripción de Actividades -->
