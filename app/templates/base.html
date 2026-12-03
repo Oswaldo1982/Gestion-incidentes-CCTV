@@ -669,6 +669,7 @@
     let isSyncing = false;
     let pendingSync = false;
     let isUnloading = false;
+    let wasHidden = false;
     let lastKnownVersion = -1;
 
     function closeRealtimeConnections() {
@@ -895,6 +896,9 @@
                                     updatedData.renderAllCharts();
                                 }
                             }
+                            if (typeof updatedData.applyFiltersAndPagination === 'function') {
+                                updatedData.applyFiltersAndPagination();
+                            }
                         }
                     } catch (e) {}
                 }
@@ -1057,9 +1061,16 @@
 
     document.addEventListener('visibilitychange', function() {
         if (document.hidden) {
+            wasHidden = true;
             closeRealtimeConnections();
-        } else if (!isUnloading && !eventSource && !wsConnection) {
-            connectRealtime();
+        } else {
+            if (!isUnloading && !eventSource && !wsConnection) {
+                connectRealtime();
+            }
+            if (wasHidden && !isUnloading) {
+                wasHidden = false;
+                scheduleRealtimeSync(150);
+            }
         }
     });
 
