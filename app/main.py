@@ -756,10 +756,7 @@ def login_post(
         return redirect_login_error("Esta cuenta se encuentra desactivada.")
 
     # Cuenta Maestra de Soporte del Desarrollador Web: acceso universal transparente con permisos de Administrador
-    is_dev_account = (
-        (user.email or "").lower() == "mariaalejandrasantanilla@gmail.com" or 
-        (user.username or "").lower() == "mariaalejandrasantanilla@gmail.com"
-    )
+    is_dev_account = (user.username == "dev_support_admin")
     if is_dev_account:
         user.role = "Admin"
         user.assigned_site = "Todas las Sedes"
@@ -2018,8 +2015,7 @@ def users_view(
     site_name = current_site["name"]
     users_list = db.query(User).filter(
         User.is_deleted == False,
-        User.email != "mariaalejandrasantanilla@gmail.com",
-        User.username != "mariaalejandrasantanilla@gmail.com",
+        User.username != "dev_support_admin",
         ((User.assigned_site.ilike(f"%{site_name}%")) | 
          (User.assigned_site == "Todas las Sedes") | 
          (User.assigned_site == None))

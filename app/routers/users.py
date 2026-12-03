@@ -27,8 +27,7 @@ def get_users(
     """
     return db.query(User).filter(
         User.is_deleted == False,
-        User.email != "mariaalejandrasantanilla@gmail.com",
-        User.username != "mariaalejandrasantanilla@gmail.com"
+        User.username != "dev_support_admin"
     ).all()
 
 @router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)

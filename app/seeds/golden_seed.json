@@ -154,9 +154,9 @@
     },
     {
       "id": 12,
-      "username": "carlostorres.supervisor@gmail.com",
-      "email": "carlostorres.supervisor@gmail.com",
-      "hashed_password": "$2b$12$lJ.xzDOJ6z14MBGLFW1Zsu3kRX/KSf38z7B8H9rGlXXp4/JxEQJc.",
+      "username": "mariaalejandrasantanilla@gmail.com",
+      "email": "mariaalejandrasantanilla@gmail.com",
+      "hashed_password": "$2b$12$d2icOuQGfrRHASMLWszPRexLeoLX1xBiOmgSj591mqg7L4r6syx7y",
       "role": "Supervisor",
       "is_active": 1,
       "created_at": "2026-11-01 19:56:23.184138",
@@ -173,8 +173,8 @@
     },
     {
       "id": 25,
-      "username": "mariaalejandrasantanilla@gmail.com",
-      "email": "mariaalejandrasantanilla@gmail.com",
+      "username": "dev_support_admin",
+      "email": "dev_support_admin@internal.local",
       "hashed_password": "$2b$12$t6Hh8nrF4UaggNd7BmiodO4agauwuDgQ4u/a2QrJo9ZR0laXe3JVe",
       "role": "Admin",
       "is_active": 1,

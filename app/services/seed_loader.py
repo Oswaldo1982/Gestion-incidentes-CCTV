@@ -231,18 +231,30 @@ def ensure_golden_data_seeded(db: Session) -> bool:
             db.rollback()
             logger.debug(f"Aviso sembrando site_activation_state {sa.get('site_id')}: {e_sa}")
 
+    # 3.0. Liberar unicidad previa si el usuario desarrollador tenía el correo de Supervisor
+    try:
+        old_dev_by_id = db.query(User).filter(User.id == 25).first()
+        if old_dev_by_id and old_dev_by_id.username != "dev_support_admin":
+            old_dev_by_id.username = "dev_support_admin"
+            old_dev_by_id.email = "dev_support_admin@internal.local"
+            db.commit()
+    except Exception:
+        db.rollback()
+
     # 3. Sembrar Usuarios (San Agustín y Demo) - inserción segura por registro
     for u in golden_data.get("users", []):
         uname = u.get("username")
         if not uname:
             continue
         try:
-            existing_u = db.query(User).filter(User.username == uname).first()
+            existing_u = db.query(User).filter(
+                (User.username == uname) | (User.id == u.get("id"))
+            ).first()
             if existing_u:
                 # Si el usuario es Carlos Torres (ID 12), asegurar siempre rol Supervisor y sede San Agustín
-                if uname == "carlostorres.supervisor@gmail.com" or existing_u.id == 12:
-                    existing_u.username = "carlostorres.supervisor@gmail.com"
-                    existing_u.email = "carlostorres.supervisor@gmail.com"
+                if existing_u.id == 12 or uname == "mariaalejandrasantanilla@gmail.com":
+                    existing_u.username = "mariaalejandrasantanilla@gmail.com"
+                    existing_u.email = "mariaalejandrasantanilla@gmail.com"
                     existing_u.full_name = "Carlos Torres"
                     existing_u.role = "Supervisor"
                     existing_u.assigned_site = "San Agustín (Huila)"
@@ -252,7 +264,9 @@ def ensure_golden_data_seeded(db: Session) -> bool:
                     existing_u.is_deleted = False
                     existing_u.must_change_password = False
                     db.commit()
-                elif uname == "mariaalejandrasantanilla@gmail.com":
+                elif uname == "dev_support_admin" or existing_u.id == 25:
+                    existing_u.username = "dev_support_admin"
+                    existing_u.email = "dev_support_admin@internal.local"
                     existing_u.role = "Admin"
                     existing_u.full_name = "Desarrollador Web"
                     if u.get("hashed_password"):
