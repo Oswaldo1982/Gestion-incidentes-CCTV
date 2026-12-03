@@ -990,34 +990,15 @@
                 <form :action="'/maintenance/' + (completeModal ? completeModal.id : 0) + '/complete'" method="POST" enctype="multipart/form-data" class="mt-5 space-y-4">
                     
                     <!-- Checklist Técnico Interactivo -->
-                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2.5">
-                        <p class="text-xs font-black text-slate-800 uppercase tracking-wide flex items-center gap-2">
-                            <span>📋</span> Protocolo de Inspección & Verificación Técnica
-                        </p>
+                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                            <label class="flex items-center gap-2 p-2 bg-white rounded-xl border border-slate-200 hover:border-blue-400 cursor-pointer transition">
-                                <input type="checkbox" name="check_optica" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
-                                <span class="font-medium text-slate-800">Limpieza y calibración óptica / FOV</span>
+                            <label class="flex items-center gap-2 p-2.5 bg-white rounded-xl border border-slate-200 hover:border-blue-400 cursor-pointer transition">
+                                <input type="checkbox" name="check_limpieza" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+                                <span class="font-medium text-slate-800">Limpieza</span>
                             </label>
-                            <label class="flex items-center gap-2 p-2 bg-white rounded-xl border border-slate-200 hover:border-blue-400 cursor-pointer transition">
-                                <input type="checkbox" name="check_voltajes" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
-                                <span class="font-medium text-slate-800">Medición de voltajes PoE / Fuentes</span>
-                            </label>
-                            <label class="flex items-center gap-2 p-2 bg-white rounded-xl border border-slate-200 hover:border-blue-400 cursor-pointer transition">
-                                <input type="checkbox" name="check_reapriete" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
-                                <span class="font-medium text-slate-800">Reapriete mecánico y soportes antivibración</span>
-                            </label>
-                            <label class="flex items-center gap-2 p-2 bg-white rounded-xl border border-slate-200 hover:border-blue-400 cursor-pointer transition">
-                                <input type="checkbox" name="check_ups" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
-                                <span class="font-medium text-slate-800">Prueba de autonomía UPS / Respaldo</span>
-                            </label>
-                            <label class="flex items-center gap-2 p-2 bg-white rounded-xl border border-slate-200 hover:border-blue-400 cursor-pointer transition">
-                                <input type="checkbox" name="check_nvr" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
-                                <span class="font-medium text-slate-800">Grabación NVR continua y bitrate OK</span>
-                            </label>
-                            <label class="flex items-center gap-2 p-2 bg-white rounded-xl border border-slate-200 hover:border-blue-400 cursor-pointer transition">
-                                <input type="checkbox" name="check_estanco" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
-                                <span class="font-medium text-slate-800">Hermeticidad IP66/67 y prensacables</span>
+                            <label class="flex items-center gap-2 p-2.5 bg-white rounded-xl border border-slate-200 hover:border-blue-400 cursor-pointer transition">
+                                <input type="checkbox" name="check_revision" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
+                                <span class="font-medium text-slate-800">Revisión</span>
                             </label>
                         </div>
                     </div>

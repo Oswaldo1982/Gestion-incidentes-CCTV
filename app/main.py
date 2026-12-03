@@ -3548,12 +3548,8 @@ async def complete_maintenance_web(
     actions_taken: str = Form(...),
     recommendations: Optional[str] = Form(None),
     technical_findings: Optional[str] = Form(None),
-    check_optica: Optional[str] = Form(None),
-    check_voltajes: Optional[str] = Form(None),
-    check_reapriete: Optional[str] = Form(None),
-    check_ups: Optional[str] = Form(None),
-    check_nvr: Optional[str] = Form(None),
-    check_estanco: Optional[str] = Form(None),
+    check_limpieza: Optional[str] = Form(None),
+    check_revision: Optional[str] = Form(None),
     completion_photo: Optional[UploadFile] = File(None),
     current_user: Optional[User] = Depends(get_current_user_optional),
     db: Session = Depends(get_db)
@@ -3587,12 +3583,8 @@ async def complete_maintenance_web(
     completion_photo_path = await save_uploaded_photo(completion_photo)
 
     checklist_dict = {
-        "optica_limpieza": check_optica == "on",
-        "voltajes_fuentes_poe": check_voltajes == "on",
-        "reapriete_estructural": check_reapriete == "on",
-        "autonomia_ups_planta": check_ups == "on",
-        "grabacion_nvr_almacenamiento": check_nvr == "on",
-        "empaques_estancos_sellado": check_estanco == "on"
+        "limpieza": check_limpieza == "on",
+        "revision": check_revision == "on"
     }
 
     # Transición automática a Pendiente de Validación
