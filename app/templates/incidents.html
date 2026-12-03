@@ -1411,32 +1411,18 @@
                         </div>
                     </div>
 
-                    <!-- 2. Prioridad & Sitio Físico Grid -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label for="priority" class="block text-xs font-bold text-slate-800 mb-1">2. Nivel de
-                                Prioridad *</label>
-                            <select name="priority" id="priority" x-model="formPriority" required
-                                class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                                <option value="Alta">Alta</option>
-                                <option value="Media">Media</option>
-                                <option value="Baja">Baja</option>
-                                <option value="Crítica">Crítica</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label for="location_detail" class="block text-xs font-bold text-slate-800 mb-1">3. Sitio
-                                Físico / Punto *</label>
-                            <select name="location_detail" id="location_detail" x-model="formPoint"
-                                @change="updateDeviceOptions()" required
-                                class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                                {% for pt in physical_sites %}
-                                <option value="{{ pt }}">{{ pt }}</option>
-                                {% endfor %}
-                                <option value="Otro">Otro punto físico...</option>
-                            </select>
-                        </div>
+                    <!-- 2. Sitio Físico / Punto -->
+                    <div>
+                        <label for="location_detail" class="block text-xs font-bold text-slate-800 mb-1">2. Sitio
+                            Físico / Punto *</label>
+                        <select name="location_detail" id="location_detail" x-model="formPoint"
+                            @change="updateDeviceOptions()" required
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            {% for pt in physical_sites %}
+                            <option value="{{ pt }}">{{ pt }}</option>
+                            {% endfor %}
+                            <option value="Otro">Otro punto físico...</option>
+                        </select>
                     </div>
 
                     <!-- Input adicional si selecciona "Otro" -->
@@ -1448,10 +1434,10 @@
                             class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
                     </div>
 
-                    <!-- 4. Equipo Asociado del Inventario Filtrado por Sitio (Opcional) -->
+                    <!-- 3. Equipo Asociado del Inventario Filtrado por Sitio (Opcional) -->
                     <div x-show="formFaultType !== 'Corte de fibra Optica'">
                         <div class="flex items-center justify-between mb-1">
-                            <label for="device_id" class="block text-xs font-bold text-slate-800">4. Equipo Asociado al
+                            <label for="device_id" class="block text-xs font-bold text-slate-800">3. Equipo Asociado al
                                 Sitio (Opcional)</label>
                             <span
                                 class="text-[10px] text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200"
@@ -1475,12 +1461,12 @@
                         </p>
                     </div>
 
-                    <!-- 4 (Alternativo). Cámaras Fuera de Servicio por Corte de Fibra Óptica -->
+                    <!-- 3 (Alternativo). Cámaras Fuera de Servicio por Corte de Fibra Óptica -->
                     <div x-show="formFaultType === 'Corte de fibra Optica'" x-cloak
                          class="p-3 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-2.5">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <label class="block text-xs font-bold text-blue-950">
-                                4. Cámaras Fuera de Servicio por Corte de Fibra Óptica *
+                                3. Cámaras Fuera de Servicio por Corte de Fibra Óptica *
                             </label>
                             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white">
                                 <span x-text="affectedCameraIds.length"></span> seleccionada(s)
@@ -1521,18 +1507,18 @@
                         </p>
                     </div>
 
-                    <!-- 5. Descripción Detallada de la Falla -->
+                    <!-- 4. Descripción Detallada de la Falla -->
                     <div>
-                        <label for="description" class="block text-xs font-bold text-slate-800 mb-1">5. Descripción
+                        <label for="description" class="block text-xs font-bold text-slate-800 mb-1">4. Descripción
                             Detallada de la Falla *</label>
                         <textarea name="description" id="description" rows="3" required minlength="5"
                             placeholder="Describe las observaciones técnicas: comportamiento observado, hora aproximada, impacto visual o de enlace..."
                             class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
                     </div>
 
-                    <!-- 6. Evidencia Fotográfica Inicial (Recomendado) -->
+                    <!-- 5. Evidencia Fotográfica Inicial (Recomendado) -->
                     <div>
-                        <label for="photo" class="block text-xs font-bold text-slate-800 mb-1">6. Evidencia Fotográfica Inicial (Recomendado)</label>
+                        <label for="photo" class="block text-xs font-bold text-slate-800 mb-1">5. Evidencia Fotográfica Inicial (Recomendado)</label>
                         <input type="file" name="photo" id="photo" accept="image/*"
                             class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-700 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
                     </div>
