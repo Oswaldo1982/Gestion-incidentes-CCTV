@@ -663,10 +663,36 @@
     let eventSource = null;
     let wsConnection = null;
     let syncTimeout = null;
+    let reconnectTimer = null;
     let deferredCheckInterval = null;
+    let syncAbortController = null;
     let isSyncing = false;
     let pendingSync = false;
+    let isUnloading = false;
     let lastKnownVersion = -1;
+
+    function closeRealtimeConnections() {
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+        }
+        if (syncTimeout) {
+            clearTimeout(syncTimeout);
+            syncTimeout = null;
+        }
+        if (syncAbortController) {
+            try { syncAbortController.abort(); } catch (e) {}
+            syncAbortController = null;
+        }
+        if (eventSource) {
+            try { eventSource.close(); } catch (e) {}
+            eventSource = null;
+        }
+        if (wsConnection) {
+            try { wsConnection.close(); } catch (e) {}
+            wsConnection = null;
+        }
+    }
 
     const MODAL_STATE_KEYS = [
         'openModal', 'closeModal', 'traceModal', 'validateModal',
@@ -727,11 +753,22 @@
 
         isSyncing = true;
         pendingSync = false;
+        let fetchTimeoutId = null;
 
         try {
             const fetchUrl = new URL(window.location.href);
             fetchUrl.searchParams.delete('msg');
             fetchUrl.searchParams.delete('error');
+
+            if (syncAbortController) {
+                try { syncAbortController.abort(); } catch (e) {}
+            }
+            syncAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            if (syncAbortController) {
+                fetchTimeoutId = setTimeout(() => {
+                    try { syncAbortController.abort(); } catch (e) {}
+                }, 8000);
+            }
 
             const response = await fetch(fetchUrl.toString(), {
                 method: 'GET',
@@ -740,7 +777,8 @@
                     'Accept': 'text/html'
                 },
                 credentials: 'same-origin',
-                cache: 'no-store'
+                cache: 'no-store',
+                signal: syncAbortController ? syncAbortController.signal : undefined
             });
 
             if (!response.ok || response.redirected) {
@@ -889,8 +927,10 @@
         } catch (err) {
             console.debug('Error en sincronización en tiempo real:', err);
         } finally {
+            if (fetchTimeoutId) clearTimeout(fetchTimeoutId);
+            syncAbortController = null;
             isSyncing = false;
-            if (pendingSync) {
+            if (pendingSync && !isUnloading && !document.hidden) {
                 scheduleRealtimeSync(200);
             }
         }
@@ -955,9 +995,13 @@
     }
 
     function connectRealtime() {
+        if (isUnloading || document.hidden) return;
         if (typeof window.EventSource !== 'undefined') {
             try {
-                if (eventSource) eventSource.close();
+                if (eventSource) {
+                    eventSource.close();
+                    eventSource = null;
+                }
                 eventSource = new EventSource('/api/realtime/stream');
                 eventSource.addEventListener('connected', function(e) {
                     try {
@@ -974,7 +1018,17 @@
                     handleIncomingEvent(e.data);
                 });
                 eventSource.onerror = function() {
-                    // EventSource gestiona la reconexión automática nativa (retry: 2000ms)
+                    // Cerrar y reintentar de forma controlada para evitar saturar el pool de 6 sockets HTTP/1.1 en Chrome
+                    if (eventSource) {
+                        try { eventSource.close(); } catch (e) {}
+                        eventSource = null;
+                    }
+                    if (!isUnloading && !document.hidden && !reconnectTimer) {
+                        reconnectTimer = setTimeout(() => {
+                            reconnectTimer = null;
+                            connectRealtime();
+                        }, 5000);
+                    }
                 };
                 return;
             } catch (e) {}
@@ -982,19 +1036,36 @@
         connectWebSocketFallback();
     }
 
+    window.addEventListener('beforeunload', function() {
+        isUnloading = true;
+        closeRealtimeConnections();
+    });
+
     window.addEventListener('pagehide', function() {
-        if (eventSource) {
-            eventSource.close();
-            eventSource = null;
-        }
-        if (wsConnection) {
-            wsConnection.close();
-            wsConnection = null;
+        isUnloading = true;
+        closeRealtimeConnections();
+    });
+
+    document.addEventListener('submit', function() {
+        closeRealtimeConnections();
+        setTimeout(() => {
+            if (!isUnloading && !document.hidden && !eventSource && !wsConnection) {
+                connectRealtime();
+            }
+        }, 3000);
+    }, true);
+
+    document.addEventListener('visibilitychange', function() {
+        if (document.hidden) {
+            closeRealtimeConnections();
+        } else if (!isUnloading && !eventSource && !wsConnection) {
+            connectRealtime();
         }
     });
 
     window.addEventListener('pageshow', function() {
-        if (!eventSource && !wsConnection) {
+        isUnloading = false;
+        if (!document.hidden && !eventSource && !wsConnection) {
             connectRealtime();
         }
     });
