@@ -71,12 +71,15 @@ class Incident(Base):
     @property
     def sla_target_hours(self):
         mapping = {
+            "Incidente sin traslado de equipos": 36,
+            "Incidente con traslado de equipos": 56,
+            "Corte de fibra Optica": 48,
             "Falla Crítica": 4,
             "Inactivo": 12,
             "Falla Menor": 24,
             "Cambio": 48
         }
-        return mapping.get(self.fault_type or "Falla Menor", 24)
+        return mapping.get(self.fault_type or "Incidente sin traslado de equipos", 36)
 
     @property
     def is_technically_closed(self) -> bool:

@@ -1421,7 +1421,7 @@ def dashboard(
         func.count(Incident.id).label("total"),
         func.count(case((~Incident.status.in_(resolved_statuses), 1))).label("open_count"),
         func.count(case((Incident.status.in_(resolved_statuses), 1))).label("closed_count"),
-        func.count(case(((~Incident.status.in_(resolved_statuses)) & ((Incident.priority == "Crítica") | (Incident.fault_type == "Falla Crítica")), 1))).label("critical_count"),
+        func.count(case(((~Incident.status.in_(resolved_statuses)) & ((Incident.priority == "Crítica") | (Incident.fault_type.in_(["Falla Crítica", "Incidente sin traslado de equipos"]))), 1))).label("critical_count"),
         func.count(case(((~Incident.status.in_(resolved_statuses)) & (Incident.priority == "Alta"), 1))).label("high_count"),
     ).filter(site_inc_cond).first()
 
@@ -2645,14 +2645,12 @@ def incidents_view(
         "sla_overdue": sla_overdue,
         "sla_rate": sla_rate,
         # 4. Panorama Completo por Tipo de Falla / Severidad
-        "critical_total": incidents_base.filter(Incident.fault_type == "Falla Crítica").count(),
-        "critical_open": incidents_base.filter(Incident.fault_type == "Falla Crítica", Incident.status.in_(active_statuses)).count(),
-        "change_total": incidents_base.filter(Incident.fault_type == "Cambio").count(),
-        "change_open": incidents_base.filter(Incident.fault_type == "Cambio", Incident.status.in_(active_statuses)).count(),
-        "minor_total": incidents_base.filter(Incident.fault_type == "Falla Menor").count(),
-        "minor_open": incidents_base.filter(Incident.fault_type == "Falla Menor", Incident.status.in_(active_statuses)).count(),
-        "inactive_total": incidents_base.filter(Incident.fault_type == "Inactivo").count(),
-        "inactive_open": incidents_base.filter(Incident.fault_type == "Inactivo", Incident.status.in_(active_statuses)).count(),
+        "critical_total": incidents_base.filter(Incident.fault_type == "Incidente sin traslado de equipos").count(),
+        "critical_open": incidents_base.filter(Incident.fault_type == "Incidente sin traslado de equipos", Incident.status.in_(active_statuses)).count(),
+        "inactive_total": incidents_base.filter(Incident.fault_type == "Incidente con traslado de equipos").count(),
+        "inactive_open": incidents_base.filter(Incident.fault_type == "Incidente con traslado de equipos", Incident.status.in_(active_statuses)).count(),
+        "minor_total": incidents_base.filter(Incident.fault_type == "Corte de fibra Optica").count(),
+        "minor_open": incidents_base.filter(Incident.fault_type == "Corte de fibra Optica", Incident.status.in_(active_statuses)).count(),
     }
 
     # Paginación y ordenamiento optimizado:
@@ -2663,9 +2661,10 @@ def incidents_view(
         case((Incident.status.in_(active_statuses), 0), else_=1),
         case(
             (Incident.priority == "Crítica", 0),
-            (Incident.fault_type == "Falla Crítica", 0),
+            (Incident.fault_type.in_(["Falla Crítica", "Incidente sin traslado de equipos"]), 0),
             (Incident.priority == "Alta", 1),
-            (Incident.fault_type == "Inactivo", 2),
+            (Incident.fault_type == "Corte de fibra Optica", 2),
+            (Incident.fault_type.in_(["Inactivo", "Incidente con traslado de equipos"]), 2),
             (Incident.priority == "Media", 3),
             else_=4
         ),
@@ -2741,11 +2740,12 @@ def incidents_view(
 @app.post("/incidents")
 async def create_incident_web(
     request: Request,
-    fault_type: str = Form("Falla Menor"),
+    fault_type: str = Form("Incidente sin traslado de equipos"),
     priority: str = Form("Media"),
     location_detail: str = Form(...),
     custom_location: Optional[str] = Form(None),
     device_id: Optional[str] = Form(None),
+    affected_camera_ids: List[int] = Form(default=[]),
     description: str = Form(...),
     photo: Optional[UploadFile] = File(None),
     current_user: Optional[User] = Depends(get_current_user_optional),
@@ -2778,11 +2778,18 @@ async def create_incident_web(
         count += 1
         ticket_number = f"TKT-{year}-{count + 1:04d}"
 
-    # Buscar nombre del equipo si fue seleccionado o resolverlo automáticamente según el punto físico
+    # Buscar nombre del equipo si fue seleccionado o resolverlo automáticamente según el punto físico / corte de fibra
     device_obj = None
-    if parsed_device_id:
+    affected_cameras_list: List[Device] = []
+    if fault_type == "Corte de fibra Optica" and affected_camera_ids:
+        affected_cameras_list = db.query(Device).filter(Device.id.in_(affected_camera_ids)).all()
+        if affected_cameras_list:
+            device_obj = affected_cameras_list[0]
+            parsed_device_id = device_obj.id
+
+    if not device_obj and parsed_device_id:
         device_obj = db.query(Device).filter(Device.id == parsed_device_id).first()
-    elif final_location:
+    elif not device_obj and final_location:
         device_obj = (
             db.query(Device).filter(
                 Device.sede == assigned_sede,
@@ -2805,13 +2812,23 @@ async def create_incident_web(
             parsed_device_id = device_obj.id
 
     # Generación automática de título de Mantenimiento Correctivo
-    dev_suffix = f" [{device_obj.name}]" if device_obj else ""
+    if affected_cameras_list and len(affected_cameras_list) > 1:
+        dev_suffix = f" [{len(affected_cameras_list)} cámaras fuera de servicio]"
+    else:
+        dev_suffix = f" [{device_obj.name}]" if device_obj else ""
     title = f"Mantenimiento Correctivo - {fault_type} - {final_location}{dev_suffix}"
+
+    final_description = description.strip()
+    if affected_cameras_list:
+        cam_lines = ", ".join(
+            f"{c.name} ({c.location_detail or c.sede})" for c in affected_cameras_list
+        )
+        final_description += f"\n\nCámaras fuera de servicio por corte de fibra óptica ({len(affected_cameras_list)}): {cam_lines}."
 
     new_incident = Incident(
         ticket_number=ticket_number,
         title=title,
-        description=description.strip(),
+        description=final_description,
         priority=priority,
         fault_type=fault_type,
         location_detail=final_location,

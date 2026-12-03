@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
-{% block title %}Gestión de Incidentes y Mantenimiento Correctivo - CCTV{% endblock %}
-{% block page_title %}Incidentes y Mantenimiento Correctivo CCTV{% endblock %}
+{% block title %}Gestión de Mant. Correctivos - CCTV{% endblock %}
+{% block page_title %}Mant. Correctivos CCTV{% endblock %}
 
 {% block content %}
 <script type="application/json" id="site-devices-data">{{ devices_json|safe }}</script>
@@ -36,12 +36,14 @@
             selectedPoint: 'all',
 
             // Formulario reactivo para previsualización
-            formFaultType: 'Falla Crítica',
+            formFaultType: 'Incidente sin traslado de equipos',
             formPriority: 'Alta',
             formPoint: '{{ physical_sites[0] if physical_sites else "" }}',
             formCustomPoint: '',
             formDeviceId: '',
             formDeviceText: '',
+            affectedCameraIds: [],
+            fiberCameraScope: 'all',
 
             siteDevices: window.__SITE_DEVICES__ || [],
 
@@ -50,6 +52,30 @@
                 const norm = pt.trim().toLowerCase();
                 if (!norm) return [];
                 return this.siteDevices.filter(d => (d.location || '').trim().toLowerCase() === norm);
+            },
+
+            get fiberCameras() {
+                const cams = this.siteDevices.filter(d => {
+                    const t = (d.type || '').toLowerCase();
+                    const n = (d.name || '').toLowerCase();
+                    return t.includes('cámara') || t.includes('camara') || n.includes('domo ptz') || n.includes('lpr') || n.includes('cámara') || n.includes('camara');
+                });
+                if (this.fiberCameraScope === 'site') {
+                    const pt = (this.formPoint === 'Otro' ? this.formCustomPoint : this.formPoint) || '';
+                    const norm = pt.trim().toLowerCase();
+                    return norm ? cams.filter(d => (d.location || '').trim().toLowerCase() === norm) : cams;
+                }
+                return cams;
+            },
+
+            updateFiberPreviewText() {
+                if (this.formFaultType === 'Corte de fibra Optica') {
+                    if (this.affectedCameraIds.length > 0) {
+                        this.formDeviceText = ` [${this.affectedCameraIds.length} cámara(s) fuera de servicio]`;
+                    } else {
+                        this.formDeviceText = '';
+                    }
+                }
             },
 
             openTraceModal(data) {
@@ -574,60 +600,46 @@
              x-transition:leave="transition ease-in duration-150"
              x-transition:leave-start="opacity-100 translate-y-0"
              x-transition:leave-end="opacity-0 -translate-y-2"
-             class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <!-- 1. Fallas Críticas -->
+             class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <!-- 1. Incidente sin traslado de equipos -->
             <div class="bg-gradient-to-br from-rose-50 to-white p-3.5 rounded-xl border border-rose-200 shadow-sm relative overflow-hidden">
                 <div class="flex items-center justify-between">
-                    <p class="text-[11px] text-rose-700 font-bold uppercase tracking-wider">Fallas Críticas</p>
+                    <p class="text-[11px] text-rose-700 font-bold uppercase tracking-wider">Incidente sin traslado</p>
                     <span class="p-1 rounded-md bg-rose-100 text-rose-600 text-xs">🚨</span>
                 </div>
                 <p class="text-2xl font-black text-rose-700 mt-1">
                     {{ site_kpis.critical_total }}
                 </p>
                 <p class="text-[10px] text-rose-600 font-medium mt-0.5">
-                    Prioridad Alta • SLA 4h ({{ site_kpis.critical_open }} activa)
+                    SLA 36h ({{ site_kpis.critical_open }} activa)
                 </p>
             </div>
 
-            <!-- 2. Cambio / Reemplazo -->
-            <div class="bg-gradient-to-br from-fuchsia-50 to-white p-3.5 rounded-xl border border-fuchsia-200 shadow-sm relative overflow-hidden">
-                <div class="flex items-center justify-between">
-                    <p class="text-[11px] text-fuchsia-700 font-bold uppercase tracking-wider">Por Cambio</p>
-                    <span class="p-1 rounded-md bg-fuchsia-100 text-fuchsia-700 text-xs">🔄</span>
-                </div>
-                <p class="text-2xl font-black text-fuchsia-700 mt-1">
-                    {{ site_kpis.change_total }}
-                </p>
-                <p class="text-[10px] text-fuchsia-600 font-medium mt-0.5">
-                    Prioridad Crítica • SLA 48h ({{ site_kpis.change_open }} activa)
-                </p>
-            </div>
-
-            <!-- 3. Falla Menor -->
-            <div class="bg-gradient-to-br from-sky-50 to-white p-3.5 rounded-xl border border-sky-200 shadow-sm relative overflow-hidden">
-                <div class="flex items-center justify-between">
-                    <p class="text-[11px] text-sky-700 font-bold uppercase tracking-wider">Fallas Menores</p>
-                    <span class="p-1 rounded-md bg-sky-100 text-sky-700 text-xs">ℹ️</span>
-                </div>
-                <p class="text-2xl font-black text-sky-700 mt-1">
-                    {{ site_kpis.minor_total }}
-                </p>
-                <p class="text-[10px] text-sky-600 font-medium mt-0.5">
-                    Prioridad Media • SLA 24h ({{ site_kpis.minor_open }} activa)
-                </p>
-            </div>
-
-            <!-- 4. Dispositivos Inactivos -->
+            <!-- 2. Incidente con traslado de equipos -->
             <div class="bg-gradient-to-br from-amber-50 to-white p-3.5 rounded-xl border border-amber-200 shadow-sm relative overflow-hidden">
                 <div class="flex items-center justify-between">
-                    <p class="text-[11px] text-amber-700 font-bold uppercase tracking-wider">Dispositivos Inactivos</p>
+                    <p class="text-[11px] text-amber-700 font-bold uppercase tracking-wider">Incidente con traslado</p>
                     <span class="p-1 rounded-md bg-amber-100 text-amber-700 text-xs">⚠️</span>
                 </div>
                 <p class="text-2xl font-black text-amber-700 mt-1">
                     {{ site_kpis.inactive_total }}
                 </p>
                 <p class="text-[10px] text-amber-600 font-medium mt-0.5">
-                    Prioridad Baja • SLA 12h ({{ site_kpis.inactive_open }} activa)
+                    SLA 56h ({{ site_kpis.inactive_open }} activa)
+                </p>
+            </div>
+
+            <!-- 3. Corte de fibra Optica -->
+            <div class="bg-gradient-to-br from-sky-50 to-white p-3.5 rounded-xl border border-sky-200 shadow-sm relative overflow-hidden">
+                <div class="flex items-center justify-between">
+                    <p class="text-[11px] text-sky-700 font-bold uppercase tracking-wider">Corte de fibra Optica</p>
+                    <span class="p-1 rounded-md bg-sky-100 text-sky-700 text-xs">🔌</span>
+                </div>
+                <p class="text-2xl font-black text-sky-700 mt-1">
+                    {{ site_kpis.minor_total }}
+                </p>
+                <p class="text-[10px] text-sky-600 font-medium mt-0.5">
+                    SLA 48h ({{ site_kpis.minor_open }} activa)
                 </p>
             </div>
         </div>
@@ -673,10 +685,9 @@
             <select x-model="selectedFault" @change="onFilterChange()"
                 class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="all">Todas las Fallas</option>
-                <option value="Falla Crítica">🚨 Falla Crítica</option>
-                <option value="Inactivo">⚠️ Inactivo</option>
-                <option value="Falla Menor">ℹ️ Falla Menor</option>
-                <option value="Cambio">🔄 Cambio</option>
+                <option value="Incidente sin traslado de equipos">🚨 Incidente sin traslado de equipos</option>
+                <option value="Incidente con traslado de equipos">⚠️ Incidente con traslado de equipos</option>
+                <option value="Corte de fibra Optica">🔌 Corte de fibra Optica</option>
             </select>
 
             <!-- Filter Prioridad -->
@@ -873,26 +884,21 @@
                                             {% endif %}
                                         </div>
                                     </div>
-                                    {% elif inc.fault_type == 'Falla Crítica' %}
+                                    {% elif inc.fault_type in ['Incidente sin traslado de equipos', 'Falla Crítica'] %}
                                     <span
                                         class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-rose-100 text-rose-800 border border-rose-300">
                                         <span class="w-1.5 h-1.5 rounded-full bg-rose-600 animate-ping"></span>
-                                        🚨 Falla Crítica
+                                        🚨 {{ inc.fault_type }}
                                     </span>
-                                    {% elif inc.fault_type == 'Inactivo' %}
+                                    {% elif inc.fault_type in ['Incidente con traslado de equipos', 'Inactivo'] %}
                                     <span
                                         class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                                        ⚠️ Inactivo
+                                        ⚠️ {{ inc.fault_type }}
                                     </span>
-                                    {% elif inc.fault_type == 'Falla Menor' %}
+                                    {% elif inc.fault_type in ['Corte de fibra Optica', 'Falla Menor'] %}
                                     <span
                                         class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-800 border border-blue-200">
-                                        ℹ️ Falla Menor
-                                    </span>
-                                    {% elif inc.fault_type == 'Cambio' %}
-                                    <span
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-purple-100 text-purple-800 border border-purple-200">
-                                        🔄 Cambio
+                                        🔌 {{ inc.fault_type }}
                                     </span>
                                     {% else %}
                                     <span
@@ -1366,63 +1372,41 @@
                     <div>
                         <label class="block text-xs font-bold text-slate-800 mb-1.5">1. Definir Tipo de Falla y
                             Criticidad *</label>
-                        <div class="grid grid-cols-2 gap-2">
-                            <!-- Falla Crítica -->
+                        <div class="grid grid-cols-1 gap-2">
+                            <!-- 1. Incidente sin traslado de equipos (SLA 36h) -->
                             <label class="relative flex flex-col p-2.5 rounded-xl border cursor-pointer transition"
-                                :class="formFaultType === 'Falla Crítica' ? 'border-rose-500 bg-rose-50/50 ring-2 ring-rose-400/20' : 'border-slate-200 bg-white hover:bg-slate-50'">
-                                <input type="radio" name="fault_type" value="Falla Crítica" x-model="formFaultType"
-                                    class="sr-only">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-rose-700">🚨 Falla Crítica</span>
-                                    <span
-                                        class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">SLA
-                                        4h</span>
+                                :class="formFaultType === 'Incidente sin traslado de equipos' ? 'border-rose-500 bg-rose-50/50 ring-2 ring-rose-400/20' : 'border-slate-200 bg-white hover:bg-slate-50'">
+                                <input type="radio" name="fault_type" value="Incidente sin traslado de equipos" x-model="formFaultType"
+                                    @change="updateDeviceOptions()" class="sr-only">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold text-rose-700">🚨 Incidente sin traslado de equipos</span>
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 shrink-0">SLA 36h</span>
                                 </div>
-                                <span class="text-[10px] text-slate-500 mt-1">Corte total, NVR fuera, enlace
-                                    caído</span>
+                                <span class="text-[10px] text-slate-500 mt-1">Falla que no requiere trasladar equipos para su revisión y reparación</span>
                             </label>
 
-                            <!-- Inactivo -->
+                            <!-- 2. Incidente con traslado de equipos (SLA 56h) -->
                             <label class="relative flex flex-col p-2.5 rounded-xl border cursor-pointer transition"
-                                :class="formFaultType === 'Inactivo' ? 'border-amber-500 bg-amber-50/50 ring-2 ring-amber-400/20' : 'border-slate-200 bg-white hover:bg-slate-50'">
-                                <input type="radio" name="fault_type" value="Inactivo" x-model="formFaultType"
-                                    class="sr-only">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-amber-700">⚠️ Inactivo</span>
-                                    <span
-                                        class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">SLA
-                                        12h</span>
+                                :class="formFaultType === 'Incidente con traslado de equipos' ? 'border-amber-500 bg-amber-50/50 ring-2 ring-amber-400/20' : 'border-slate-200 bg-white hover:bg-slate-50'">
+                                <input type="radio" name="fault_type" value="Incidente con traslado de equipos" x-model="formFaultType"
+                                    @change="updateDeviceOptions()" class="sr-only">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold text-amber-700">⚠️ Incidente con traslado de equipos</span>
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 shrink-0">SLA 56h</span>
                                 </div>
-                                <span class="text-[10px] text-slate-500 mt-1">Dispositivo apagado o sin PoE</span>
+                                <span class="text-[10px] text-slate-500 mt-1">Falla que requiere trasladar equipos para su revisión y reparación</span>
                             </label>
 
-                            <!-- Falla Menor -->
+                            <!-- 3. Corte de fibra Optica (SLA 48h) -->
                             <label class="relative flex flex-col p-2.5 rounded-xl border cursor-pointer transition"
-                                :class="formFaultType === 'Falla Menor' ? 'border-blue-500 bg-blue-50/50 ring-2 ring-blue-400/20' : 'border-slate-200 bg-white hover:bg-slate-50'">
-                                <input type="radio" name="fault_type" value="Falla Menor" x-model="formFaultType"
-                                    class="sr-only">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-blue-700">ℹ️ Falla Menor</span>
-                                    <span
-                                        class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">SLA
-                                        24h</span>
+                                :class="formFaultType === 'Corte de fibra Optica' ? 'border-blue-500 bg-blue-50/50 ring-2 ring-blue-400/20' : 'border-slate-200 bg-white hover:bg-slate-50'">
+                                <input type="radio" name="fault_type" value="Corte de fibra Optica" x-model="formFaultType"
+                                    @change="updateFiberPreviewText()" class="sr-only">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold text-blue-700">🔌 Corte de fibra Optica</span>
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 shrink-0">SLA 48h</span>
                                 </div>
-                                <span class="text-[10px] text-slate-500 mt-1">Desenfoque, lente sucio, falso
-                                    contacto</span>
-                            </label>
-
-                            <!-- Cambio -->
-                            <label class="relative flex flex-col p-2.5 rounded-xl border cursor-pointer transition"
-                                :class="formFaultType === 'Cambio' ? 'border-purple-500 bg-purple-50/50 ring-2 ring-purple-400/20' : 'border-slate-200 bg-white hover:bg-slate-50'">
-                                <input type="radio" name="fault_type" value="Cambio" x-model="formFaultType"
-                                    class="sr-only">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-purple-700">🔄 Cambio</span>
-                                    <span
-                                        class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">SLA
-                                        48h</span>
-                                </div>
-                                <span class="text-[10px] text-slate-500 mt-1">Reubicación, reposición o upgrade</span>
+                                <span class="text-[10px] text-slate-500 mt-1">Corte de enlace de fibra óptica; seleccione las cámaras que salieron de servicio</span>
                             </label>
                         </div>
                     </div>
@@ -1465,7 +1449,7 @@
                     </div>
 
                     <!-- 4. Equipo Asociado del Inventario Filtrado por Sitio (Opcional) -->
-                    <div>
+                    <div x-show="formFaultType !== 'Corte de fibra Optica'">
                         <div class="flex items-center justify-between mb-1">
                             <label for="device_id" class="block text-xs font-bold text-slate-800">4. Equipo Asociado al
                                 Sitio (Opcional)</label>
@@ -1476,6 +1460,7 @@
                             </span>
                         </div>
                         <select name="device_id" id="device_id" @change="updateDeviceText($event)"
+                            :disabled="formFaultType === 'Corte de fibra Optica'"
                             class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none transition">
                             <option value="">Sin equipo específico / Afecta a todo el sitio</option>
                             {% for d in devices %}
@@ -1487,6 +1472,52 @@
                             Solo se listan los equipos físicos ubicados en <strong class="text-slate-700"
                                 x-text="formPoint === 'Otro' ? (formCustomPoint || 'el punto indicado') : formPoint"></strong>
                             según la cartilla técnica anexa.
+                        </p>
+                    </div>
+
+                    <!-- 4 (Alternativo). Cámaras Fuera de Servicio por Corte de Fibra Óptica -->
+                    <div x-show="formFaultType === 'Corte de fibra Optica'" x-cloak
+                         class="p-3 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="block text-xs font-bold text-blue-950">
+                                4. Cámaras Fuera de Servicio por Corte de Fibra Óptica *
+                            </label>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white">
+                                <span x-text="affectedCameraIds.length"></span> seleccionada(s)
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-2 text-[11px]">
+                            <button type="button" @click="fiberCameraScope = 'all'"
+                                :class="fiberCameraScope === 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-300'"
+                                class="px-2.5 py-1 rounded-lg border font-semibold transition">
+                                Todas las cámaras de la sede
+                            </button>
+                            <button type="button" @click="fiberCameraScope = 'site'"
+                                :class="fiberCameraScope === 'site' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-300'"
+                                class="px-2.5 py-1 rounded-lg border font-semibold transition">
+                                Solo sitio seleccionado
+                            </button>
+                        </div>
+
+                        <div class="max-h-44 overflow-y-auto bg-white border border-blue-200 rounded-xl divide-y divide-slate-100">
+                            <template x-for="cam in fiberCameras" :key="cam.id">
+                                <label class="flex items-center justify-between gap-2 px-3 py-2 hover:bg-blue-50/50 cursor-pointer text-xs">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <input type="checkbox" name="affected_camera_ids" :value="cam.id"
+                                            x-model="affectedCameraIds" @change="updateFiberPreviewText()"
+                                            class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                        <span class="font-bold text-slate-800 truncate" x-text="cam.name"></span>
+                                    </div>
+                                    <span class="text-[10px] font-semibold text-slate-500 shrink-0" x-text="cam.location"></span>
+                                </label>
+                            </template>
+                            <div x-show="fiberCameras.length === 0" class="p-3 text-center text-[11px] text-slate-500">
+                                No hay cámaras registradas para el filtro actual.
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-blue-800">
+                            Seleccione todas las cámaras que quedaron fuera de servicio a causa del corte de fibra óptica.
                         </p>
                     </div>
 
