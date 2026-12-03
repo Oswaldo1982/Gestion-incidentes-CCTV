@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Cronograma de Incidentes y Mantenimientos CCTV - Sistema Integrado{% endblock %}
+{% block title %}Cronograma de Mant. Correctivos y Mant. Preventivos CCTV - Sistema Integrado{% endblock %}
 
 {% block content %}
 <div class="space-y-6 max-w-7xl mx-auto" x-data="scheduleComponent()">
@@ -26,7 +26,7 @@
                 </div>
                 <h1 class="text-2xl md:text-3xl font-black text-white tracking-tight flex items-center gap-3">
                     <span class="text-cyan-400">📅</span>
-                    <span>Cronograma de Incidentes y Mantenimientos</span>
+                    <span>Cronograma de Mant. Correctivos y Mant. Preventivos</span>
                 </h1>
                 <p class="text-xs md:text-sm text-slate-400 font-sans max-w-2xl leading-relaxed">
                     Vista temporal unificada de tickets de fallas e intervenciones técnicas preventivas. Navega entre meses, consulta el estado de las órdenes y accede a la gestión directa.
@@ -36,12 +36,12 @@
             <!-- Resumen Estadístico Rápido del Mes -->
             <div class="grid grid-cols-3 gap-3 shrink-0">
                 <div class="p-3.5 rounded-xl bg-slate-950/60 border border-rose-500/30 text-center">
-                    <div class="text-[10px] font-mono uppercase tracking-wider text-rose-300/80 font-bold">Incidentes</div>
+                    <div class="text-[10px] font-mono uppercase tracking-wider text-rose-300/80 font-bold">Mant. Correctivos</div>
                     <div class="text-xl md:text-2xl font-black font-mono text-rose-400 mt-0.5">{{ total_month_incidents }}</div>
                     <div class="text-[9px] font-mono text-slate-500">en el mes</div>
                 </div>
                 <div class="p-3.5 rounded-xl bg-slate-950/60 border border-sky-500/30 text-center">
-                    <div class="text-[10px] font-mono uppercase tracking-wider text-sky-300/80 font-bold">Mantenimientos</div>
+                    <div class="text-[10px] font-mono uppercase tracking-wider text-sky-300/80 font-bold">Mant. Preventivos</div>
                     <div class="text-xl md:text-2xl font-black font-mono text-sky-400 mt-0.5">{{ total_month_maintenances }}</div>
                     <div class="text-[9px] font-mono text-slate-500">en el mes</div>
                 </div>
@@ -115,12 +115,12 @@
             
             <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-950/40 border border-rose-500/40 text-rose-300">
                 <span class="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.7)]"></span>
-                <span class="font-bold">Incidentes</span>
+                <span class="font-bold">Mant. Correctivos</span>
             </div>
 
             <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-950/40 border border-sky-500/40 text-sky-300">
                 <span class="w-2.5 h-2.5 rounded-full bg-sky-500 shadow-[0_0_8px_rgba(14,165,233,0.7)]"></span>
-                <span class="font-bold">Mantenimientos</span>
+                <span class="font-bold">Mant. Preventivos</span>
             </div>
 
             <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-950/40 border border-purple-500/40 text-purple-300">
@@ -179,11 +179,11 @@
                                 </span>
                                 {% elif day.hover_type == 'incident' %}
                                 <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase tracking-tight bg-rose-600 text-white shadow-xs">
-                                    🔴 Incidentes
+                                    🔴 Mant. Corr.
                                 </span>
                                 {% elif day.hover_type == 'maintenance' %}
                                 <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-mono font-black uppercase tracking-tight bg-sky-600 text-white shadow-xs">
-                                    🔵 Mant.
+                                    🔵 Mant. Prev.
                                 </span>
                                 {% endif %}
                             </div>
@@ -279,9 +279,9 @@
                     <div class="text-[10px] font-mono text-slate-400 flex items-center gap-2 pt-0.5">
                         <span x-text="`Total: ${currentIncidents.length + currentMaintenances.length} órdenes`"></span>
                         <span>•</span>
-                        <span class="text-rose-400 font-bold" x-text="`${currentIncidents.length} Incidentes`"></span>
+                        <span class="text-rose-400 font-bold" x-text="`${currentIncidents.length} Mant. Correctivos`"></span>
                         <span>•</span>
-                        <span class="text-sky-400 font-bold" x-text="`${currentMaintenances.length} Mantenimientos`"></span>
+                        <span class="text-sky-400 font-bold" x-text="`${currentMaintenances.length} Mant. Preventivos`"></span>
                     </div>
                 </div>
 
@@ -303,7 +303,7 @@
                     <div class="space-y-2 pt-1 first:pt-0">
                         <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5">
                             <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-                            <span>Incidentes Registrados (<span x-text="currentIncidents.length"></span>)</span>
+                            <span>Mant. Correctivos Registrados (<span x-text="currentIncidents.length"></span>)</span>
                         </div>
 
                         <template x-for="inc in currentIncidents" :key="'inc-' + inc.id">
@@ -340,7 +340,7 @@
                                 <div class="pt-1">
                                     <a :href="inc.link"
                                        class="w-full py-1.5 px-3 rounded-lg text-xs font-mono font-bold bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center gap-1.5 transition-all shadow-xs">
-                                        <span>Ir al Ticket de Incidente</span>
+                                        <span>Ir al Ticket de Mant. Correctivo</span>
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
                                         </svg>
@@ -356,7 +356,7 @@
                     <div class="space-y-2 pt-3 first:pt-0">
                         <div class="text-[10px] font-mono font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
                             <span class="w-2 h-2 rounded-full bg-sky-500"></span>
-                            <span>Mantenimientos Programados (<span x-text="currentMaintenances.length"></span>)</span>
+                            <span>Mant. Preventivos Programados (<span x-text="currentMaintenances.length"></span>)</span>
                         </div>
 
                         <template x-for="maint in currentMaintenances" :key="'maint-' + maint.id">
@@ -394,7 +394,7 @@
                                 <div class="pt-1">
                                     <a :href="maint.link"
                                        class="w-full py-1.5 px-3 rounded-lg text-xs font-mono font-bold bg-sky-600 hover:bg-sky-500 text-white flex items-center justify-center gap-1.5 transition-all shadow-xs">
-                                        <span>Ir al Ticket de Mantenimiento</span>
+                                        <span>Ir al Ticket de Mant. Preventivo</span>
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
                                         </svg>
