@@ -42,6 +42,39 @@
         this.targetDevice = dev;
         this.adminPassword = '';
         this.openDeleteModal = true;
+    },
+    matchesType(name, deviceType) {
+        if (this.selectedType === 'all') return true;
+        const norm = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+        const n = norm(name);
+        const t = norm(deviceType);
+        const sel = norm(this.selectedType);
+        switch (sel) {
+            case 'nvr': return n.includes('nvr') || t === 'nvr';
+            case 'servidor': return n.includes('servidor') && !n.includes('ups') && !n.includes('control de acceso') && !n.includes('cuarto');
+            case 'workstation': return n.includes('workstation');
+            case 'pc': return /\bpc\s*\d*/.test(n);
+            case 'telefono voz': return n.includes('telefono voz');
+            case 'planta telefonica': return n.includes('planta telefonica');
+            case 'camara cuarto': return n.includes('camara') && n.includes('cuarto');
+            case 'joystick': return n.includes('joystick');
+            case 'control acceso': return n.includes('control') && n.includes('acceso');
+            case 'decoder': return n.includes('decoder');
+            case 'switch': return n.includes('switch') || t === 'switch';
+            case 'ups': return n.includes('ups') && !n.includes('tarjeta ups');
+            case 'aire acondicionado': return n.includes('aire acondicionado');
+            case 'gabinete': return n.includes('gabinete') || t === 'gabinete';
+            case 'domo ptz': return n.includes('domo ptz') || t === 'camara ptz';
+            case 'micro sd': return n.includes('micro sd');
+            case 'fuente de poder': return n.includes('fuente de poder');
+            case 'tarjeta ups': return n.includes('tarjeta ups');
+            case 'transformador': return n.includes('transformador');
+            case 'lpr': return n.includes('lpr');
+            case 'transceiver': return n.includes('transceiver') || t === 'transceiver';
+            case 'videowall': return n.includes('videowall') || t === 'videowall';
+            case 'sistema contra incendios': return n.includes('sistema contra incendios') || t === 'sistema contra incendios';
+            default: return t === sel || n.includes(sel);
+        }
     }
 }">
 
@@ -285,21 +318,33 @@
 
         <!-- Filtros Rápidos -->
         <div class="flex flex-wrap items-center gap-2">
-            <!-- Tipo de Dispositivo -->
+            <!-- Equipos -->
             <select x-model="selectedType"
                     class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="all">Todos los Tipos</option>
-                <option value="Cámara PTZ">Cámara PTZ</option>
-                <option value="Cámara Fija">Cámara Fija</option>
+                <option value="all">Equipos</option>
+                <option value="NVR">NVR</option>
+                <option value="Servidor">Servidor</option>
+                <option value="Workstation">Workstation</option>
+                <option value="PC">PC</option>
+                <option value="Teléfono VOZ">Teléfono VOZ</option>
+                <option value="Planta telefónica">Planta telefónica</option>
+                <option value="Cámara Cuarto">Cámara Cuarto</option>
+                <option value="Joystick">Joystick</option>
+                <option value="Control Acceso">Control Acceso</option>
+                <option value="Decoder">Decoder</option>
                 <option value="Switch">Switch</option>
-                <option value="Transceiver">Transceiver</option>
                 <option value="UPS">UPS</option>
-                <option value="NVR">NVR / Grabador</option>
+                <option value="Aire Acondicionado">Aire Acondicionado</option>
                 <option value="Gabinete">Gabinete</option>
-                <option value="Planta Eléctrica">Planta Eléctrica</option>
-                <option value="Electroimán">Electroimán</option>
+                <option value="Domo PTZ">Domo PTZ</option>
+                <option value="Micro SD">Micro SD</option>
+                <option value="Fuente de Poder">Fuente de Poder</option>
+                <option value="Tarjeta UPS">Tarjeta UPS</option>
+                <option value="Transformador">Transformador</option>
+                <option value="LPR">LPR</option>
+                <option value="Transceiver">Transceiver</option>
                 <option value="Videowall">Videowall</option>
-                <option value="Sistema Contra Incendios">Sistema Contra Incendios</option>
+                <option value="Sistema contra incendios">Sistema contra incendios</option>
             </select>
 
             <!-- Estado Operativo Dinámico -->
@@ -343,7 +388,7 @@
                     {% for dev in devices %}
                     <tr class="hover:bg-blue-50/40 transition group"
                         x-show="(selectedSitio === 'all' || '{{ dev.location_detail }}' === selectedSitio) &&
-                                (selectedType === 'all' || '{{ dev.device_type }}' === selectedType) &&
+                                matchesType('{{ dev.name|replace("'", "\\'") }}', '{{ dev.device_type|replace("'", "\\'") }}') &&
                                 (selectedStatus === 'all' || '{{ dev.calculated_status }}' === selectedStatus) &&
                                 ('{{ dev.name|lower }}'.includes(searchQuery.toLowerCase()) || 
                                  '{{ dev.location_detail|lower if dev.location_detail else '' }}'.includes(searchQuery.toLowerCase()) || 
@@ -529,7 +574,7 @@
         {% for dev in devices %}
         <div class="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-sm hover:shadow-lg transition-all duration-200 flex flex-col justify-between"
              x-show="(selectedSitio === 'all' || '{{ dev.location_detail }}' === selectedSitio) &&
-                     (selectedType === 'all' || '{{ dev.device_type }}' === selectedType) &&
+                     matchesType('{{ dev.name|replace("'", "\\'") }}', '{{ dev.device_type|replace("'", "\\'") }}') &&
                      (selectedStatus === 'all' || '{{ dev.calculated_status }}' === selectedStatus) &&
                      ('{{ dev.name|lower }}'.includes(searchQuery.toLowerCase()) || 
                       '{{ dev.location_detail|lower if dev.location_detail else '' }}'.includes(searchQuery.toLowerCase()) || 
