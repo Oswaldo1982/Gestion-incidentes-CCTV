@@ -589,6 +589,15 @@ async def realtime_sse_endpoint(request: Request):
     return realtime_manager.create_sse_response(request)
 
 
+@app.get("/api/realtime/version", include_in_schema=False)
+async def realtime_version_endpoint():
+    """Retorna la versión actual de mutaciones para respaldo ligero de sincronización."""
+    return JSONResponse(
+        content={"version": realtime_manager.version},
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate, max-age=0"}
+    )
+
+
 @app.websocket("/ws/updates")
 async def realtime_ws_endpoint(websocket: WebSocket):
     """Canal WebSocket para actualización reactiva en tiempo real."""

@@ -899,6 +899,9 @@
                             if (typeof updatedData.applyFiltersAndPagination === 'function') {
                                 updatedData.applyFiltersAndPagination();
                             }
+                            if (typeof updatedData.applyFilters === 'function') {
+                                updatedData.applyFilters();
+                            }
                         }
                     } catch (e) {}
                 }
@@ -1078,6 +1081,36 @@
         isUnloading = false;
         if (!document.hidden && !eventSource && !wsConnection) {
             connectRealtime();
+        }
+    });
+
+    async function checkRealtimeVersion() {
+        if (isUnloading || document.hidden || isSyncing) return;
+        try {
+            const resp = await fetch('/api/realtime/version', {
+                method: 'GET',
+                headers: { 'X-Realtime-Sync': '1', 'Accept': 'application/json' },
+                credentials: 'same-origin',
+                cache: 'no-store'
+            });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (typeof data.version === 'number') {
+                if (lastKnownVersion !== -1 && data.version > lastKnownVersion) {
+                    lastKnownVersion = data.version;
+                    scheduleRealtimeSync(100);
+                } else if (lastKnownVersion === -1) {
+                    lastKnownVersion = data.version;
+                }
+            }
+        } catch (e) {}
+    }
+
+    setInterval(checkRealtimeVersion, 10000);
+
+    window.addEventListener('focus', function() {
+        if (!isUnloading && !document.hidden) {
+            checkRealtimeVersion();
         }
     });
 
