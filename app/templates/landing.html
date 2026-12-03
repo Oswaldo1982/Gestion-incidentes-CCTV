@@ -57,7 +57,7 @@
             -moz-osx-font-smoothing: grayscale;
         }
         html {
-            font-size: 14px;
+            font-size: 13.5px;
             -webkit-text-size-adjust: 100%;
             -moz-text-size-adjust: 100%;
             -ms-text-size-adjust: 100%;
@@ -65,20 +65,17 @@
             text-rendering: optimizeLegibility;
         }
         @media (min-width: 1024px) {
+            html { font-size: 13px; }
+        }
+        @media (min-width: 1024px) and (max-width: 1600px) and (-webkit-min-device-pixel-ratio: 1.2),
+               (min-width: 1024px) and (max-width: 1600px) and (min-resolution: 115dpi) {
+            html { font-size: 12.25px; }
+        }
+        @media (min-width: 1536px) {
             html { font-size: 13.5px; }
         }
-        @media (min-width: 1024px) and (max-width: 1599px) and (-webkit-min-device-pixel-ratio: 1.2),
-               (min-width: 1024px) and (max-width: 1599px) and (min-resolution: 115dpi) {
-            html { font-size: 12.75px; }
-        }
-        @media (min-width: 1600px) {
-            html { font-size: 15px; }
-        }
         @media (min-width: 1920px) {
-            html { font-size: 16px; }
-        }
-        @media (min-width: 2560px) {
-            html { font-size: 17.5px; }
+            html { font-size: 14.25px; }
         }
         @media screen and (max-width: 1024px) and (hover: none) and (pointer: coarse) {
             input, select, textarea { font-size: 16px !important; }
@@ -443,7 +440,7 @@
     </div>
 
     <!-- Header Navigation Corporativo / SOC -->
-    <header class="relative z-10 max-w-[1680px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between border-b border-slate-800/60 backdrop-blur-md bg-slate-950/40">
+    <header class="relative z-10 max-w-7xl mx-auto w-full px-6 py-2.5 sm:py-3 flex items-center justify-between border-b border-slate-800/60 backdrop-blur-md bg-slate-950/40">
         
         <!-- Logo y Nivel del Sistema -->
         <div class="flex items-center gap-3.5">
@@ -501,7 +498,7 @@
     </header>
 
     <!-- Main Gateway / Centro de Comando -->
-    <main class="relative z-10 max-w-[1440px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 flex flex-col justify-center">
+    <main class="relative z-10 max-w-6xl mx-auto w-full px-6 py-6 sm:py-8 flex-1 flex flex-col justify-center">
         
         <!-- Hero Title con Estética de Alta Seguridad -->
         <div class="text-center max-w-3xl mx-auto mb-7 sm:mb-9">
@@ -540,7 +537,7 @@
 
         <!-- Alertas de Mensaje o Error General con Estilo HUD -->
         {% if msg %}
-        <div class="max-w-[1320px] mx-auto w-full mb-6 p-4 rounded-2xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-xs flex items-center justify-between shadow-[0_0_25px_rgba(16,185,129,0.15)] backdrop-blur-md">
+        <div class="max-w-5xl mx-auto w-full mb-6 p-4 rounded-2xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-xs flex items-center justify-between shadow-[0_0_25px_rgba(16,185,129,0.15)] backdrop-blur-md">
             <div class="flex items-center gap-3">
                 <div class="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
                     <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -554,7 +551,7 @@
         {% endif %}
 
         {% if error %}
-        <div class="max-w-[1320px] mx-auto w-full mb-6 p-4 rounded-2xl bg-rose-950/60 border border-rose-500/40 text-rose-300 text-xs flex items-center justify-between shadow-[0_0_25px_rgba(244,63,94,0.15)] backdrop-blur-md">
+        <div class="max-w-5xl mx-auto w-full mb-6 p-4 rounded-2xl bg-rose-950/60 border border-rose-500/40 text-rose-300 text-xs flex items-center justify-between shadow-[0_0_25px_rgba(244,63,94,0.15)] backdrop-blur-md">
             <div class="flex items-center gap-3">
                 <div class="w-8 h-8 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center shrink-0">
                     <svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -568,7 +565,7 @@
         {% endif %}
 
         <!-- 2 Main Cards Grid: Form on Left + Sandbox on Right -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-8 items-stretch max-w-[1320px] mx-auto w-full">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-8 items-stretch max-w-5xl mx-auto w-full">
             
             <!-- CARD 1: Plataforma Oficial (6 cols) con Glassmorphism y Acento Cian/Azul -->
             <div class="lg:col-span-6 bg-slate-900/65 backdrop-blur-2xl border border-slate-700/70 hover:border-cyan-500/60 rounded-3xl p-7 sm:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.7)] relative overflow-hidden flex flex-col justify-between cctv-frame-corner transition-all duration-300 group">
@@ -812,7 +809,7 @@
     </main>
 
     <!-- Footer Corporativo / SOC -->
-    <footer class="relative z-10 max-w-[1680px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 border-t border-slate-800/60 gap-2 backdrop-blur-md bg-slate-950/40">
+    <footer class="relative z-10 max-w-7xl mx-auto w-full px-6 py-4 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 border-t border-slate-800/60 gap-2 backdrop-blur-md bg-slate-950/40">
         <div class="flex items-center gap-2 font-mono">
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
             <span>SISTEMA CENTRAL DE GESTIÓN Y MANTENIMIENTO CCTV &copy; 2026</span>
