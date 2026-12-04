@@ -911,30 +911,18 @@ def login_post(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED
             )
 
-    # Control de sesión única concurrente: impedir acceso simultáneo desde otro dispositivo/navegador
+    # Control de sesión única concurrente: impedir segundo ingreso mientras exista sesión activa
     if user.username != "admin_demo" and user.active_session_id and user.last_activity_at:
         now_loc = get_local_now()
         if (now_loc - user.last_activity_at) < datetime.timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES):
-            same_browser_session = False
-            existing_cookie = request.cookies.get("access_token")
-            if existing_cookie:
-                raw_tok = existing_cookie[7:] if existing_cookie.startswith("Bearer ") else existing_cookie
-                try:
-                    from jose import jwt as _jwt
-                    tok_payload = _jwt.decode(raw_tok, settings.SECRET_KEY, algorithms=["HS256"])
-                    if tok_payload.get("sub") in (user.username, user.email) and tok_payload.get("sid") == user.active_session_id:
-                        same_browser_session = True
-                except Exception:
-                    pass
-            if not same_browser_session:
-                create_audit_log(
-                    db,
-                    user_id=user.id,
-                    username=user.username,
-                    action="WEB_LOGIN_FAILED_CONCURRENT_SESSION",
-                    details={"reason": "Sesión activa existente en otro dispositivo", "site_id": clean_site_id}
-                )
-                return redirect_login_error("Este usuario ya tiene una sesión activa en otro dispositivo o navegador. Cierre sesión primero o espere 20 minutos de inactividad.")
+            create_audit_log(
+                db,
+                user_id=user.id,
+                username=user.username,
+                action="WEB_LOGIN_FAILED_CONCURRENT_SESSION",
+                details={"reason": "Sesión activa existente en otro dispositivo o pestaña", "site_id": clean_site_id}
+            )
+            return redirect_login_error("Este usuario ya tiene una sesión activa en otro dispositivo o navegador. Cierre sesión primero o espere 20 minutos de inactividad.")
 
     # Generar token JWT con identificador único de sesión activa
     import uuid as _uuid
