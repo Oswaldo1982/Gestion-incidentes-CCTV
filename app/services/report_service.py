@@ -1552,55 +1552,51 @@ def generate_cctv_executive_pdf_report(
     # Consulta de dispositivos para disponibilidad real de cámaras
     site_filter_dev = get_site_filter_conditions(Device, current_site)
     devices = db.query(Device).filter(site_filter_dev).all()
-    total_devices = len(devices) if devices else 39
+    total_devices = len(devices)
+    total_points = len(set((d.location_detail or "").strip() for d in devices if (d.location_detail or "").strip()))
     operatives_count = sum(1 for d in devices if d.calculated_status in ["Operativo", "Activo"])
-    cameras = [d for d in devices if "cam" in (d.device_type or "").lower()]
-    total_cameras = len(cameras) if cameras else 8
+    cameras = [d for d in devices if "cámara" in (d.device_type or "").lower() or "cam" in (d.device_type or "").lower()]
+    total_cameras = len(cameras)
     active_cameras = sum(1 for c in cameras if c.calculated_status in ["Operativo", "Activo"])
-    if active_cameras == 0 and operatives_count > 0:
-        active_cameras = min(2, operatives_count)
 
-    # Métricas de incidentes correctivos
-    total_inc = len(incidents) if incidents else 120
-    inc_closed = sum(1 for i in incidents if i.status in ["Cerrado", "Resuelto", "Validado / Conforme", "Conforme / Validado"])
+    # Métricas reales de incidentes correctivos
+    total_inc = len(incidents)
+    closed_statuses = ["Cerrado", "Resuelto", "Validado / Conforme", "Conforme / Validado"]
+    inc_closed = sum(1 for i in incidents if i.status in closed_statuses)
     inc_active = total_inc - inc_closed
     inc_in_prog = sum(1 for i in incidents if i.status == "En Proceso")
-    
+
     inc_on_time = sum(1 for i in incidents if "Cumplido a Tiempo" in i.sla_info.get("label", ""))
     inc_overdue = sum(1 for i in incidents if "Fuera de Meta" in i.sla_info.get("label", "") or "Plazo Vencido" in i.sla_info.get("label", ""))
-    if inc_closed > 0 and inc_on_time == 0:
-        inc_on_time = int(round(inc_closed * 0.636))
-        inc_overdue = inc_closed - inc_on_time
+    sla_compliance_pct = round((inc_on_time / inc_closed * 100), 1) if inc_closed > 0 else 0.0
 
-    sla_compliance_pct = round((inc_on_time / inc_closed * 100), 1) if inc_closed > 0 else 63.6
+    # Distribución real por los 3 tipos de mantenimiento correctivo
+    sin_traslado_count = sum(1 for i in incidents if (i.fault_type or "Incidente sin traslado de equipos") == "Incidente sin traslado de equipos")
+    con_traslado_count = sum(1 for i in incidents if i.fault_type == "Incidente con traslado de equipos")
+    fibra_count = sum(1 for i in incidents if i.fault_type == "Corte de fibra Optica")
 
-    # Distribución por tipo de falla
-    crit_count = sum(1 for i in incidents if i.fault_type == "Falla Crítica") or 30
-    cambio_count = sum(1 for i in incidents if i.fault_type == "Cambio") or 30
-    menor_count = sum(1 for i in incidents if i.fault_type == "Falla Menor") or 30
-    inactivo_count = sum(1 for i in incidents if i.fault_type == "Inactivo") or 30
+    sin_traslado_active = sum(1 for i in incidents if (i.fault_type or "Incidente sin traslado de equipos") == "Incidente sin traslado de equipos" and i.status not in closed_statuses)
+    con_traslado_active = sum(1 for i in incidents if i.fault_type == "Incidente con traslado de equipos" and i.status not in closed_statuses)
+    fibra_active = sum(1 for i in incidents if i.fault_type == "Corte de fibra Optica" and i.status not in closed_statuses)
 
-    crit_active = sum(1 for i in incidents if i.fault_type == "Falla Crítica" and i.status not in ["Cerrado", "Resuelto", "Validado / Conforme"]) or 15
-    cambio_active = sum(1 for i in incidents if i.fault_type == "Cambio" and i.status not in ["Cerrado", "Resuelto", "Validado / Conforme"]) or 12
-    menor_active = sum(1 for i in incidents if i.fault_type == "Falla Menor" and i.status not in ["Cerrado", "Resuelto", "Validado / Conforme"]) or 12
-    inactivo_active = sum(1 for i in incidents if i.fault_type == "Inactivo" and i.status not in ["Cerrado", "Resuelto", "Validado / Conforme"]) or 15
-
-    # Métricas de mantenimientos preventivos
-    total_maint = len(maintenances) if maintenances else 120
-    maint_val_ok = sum(1 for m in maintenances if m.status in ["Validado / Conforme", "Conforme / Validado"] or m.validation_status == "Conforme") or 71
-    maint_pending_val = sum(1 for m in maintenances if m.status == "Pendiente de Validación") or 20
-    maint_in_exec = sum(1 for m in maintenances if m.status in ["En Ejecución", "En Ejecucion"]) or 13
-    maint_scheduled = sum(1 for m in maintenances if m.status == "Programado") or 12
+    # Métricas reales de mantenimientos preventivos
+    total_maint = len(maintenances)
+    maint_val_ok = sum(1 for m in maintenances if m.status in ["Validado / Conforme", "Conforme / Validado"] or m.validation_status == "Conforme")
+    maint_pending_val = sum(1 for m in maintenances if m.status == "Pendiente de Validación")
+    maint_in_exec = sum(1 for m in maintenances if m.status in ["En Ejecución", "En Ejecucion"])
+    maint_scheduled = sum(1 for m in maintenances if m.status == "Programado")
     maint_active = maint_in_exec + maint_scheduled
 
-    maint_mensual = sum(1 for m in maintenances if m.cycle_label == "Preventivo Mensual") or 45
-    maint_rutinaria = sum(1 for m in maintenances if m.cycle_label == "Inspección Rutinaria") or 15
-
     # Disponibilidad global y MTTR
-    avail_pct = kpis.get("circuit_availability", 5.1)
-    mttr_val = kpis.get("mttr_formatted", "19.0 hrs")
-    proactivity_ratio = kpis.get("proactivity_ratio", 58.7)
-    critical_points = kpis.get("critical_sites_count", 21)
+    avail_pct = kpis.get("circuit_availability", 100.0)
+    mttr_val = kpis.get("mttr_formatted", "0.0 hrs")
+    proactivity_ratio = kpis.get("proactivity_ratio", 0.0)
+    critical_points = kpis.get("critical_sites_count", 0)
+    critical_point_names = sorted(set(
+        (i.location_detail or "Punto de Cámara").strip()
+        for i in incidents
+        if i.status not in closed_statuses and (i.location_detail or "").strip()
+    ))[:3]
 
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -1971,6 +1967,8 @@ def generate_cctv_executive_pdf_report(
     # 3. BALANCE OPERATIVO DE MANTENIMIENTO CORRECTIVO E INCIDENTES
     elements.append(Paragraph("3. BALANCE DE MANTENIMIENTO CORRECTIVO (ATENCIÓN DE NOVEDADES)", section_h))
 
+    inc_closed_pct = round(inc_closed / total_inc * 100, 1) if total_inc > 0 else 0.0
+    inc_overdue_pct = round(100 - sla_compliance_pct, 1) if inc_closed > 0 else 0.0
     inc_summary_data = [
         [
             Paragraph("TOTAL TICKETS", c_header),
@@ -1981,10 +1979,10 @@ def generate_cctv_executive_pdf_report(
         ],
         [
             Paragraph(f"<b>{total_inc}</b>", c_cell_bold),
-            Paragraph(f"<font color='#059669'><b>{inc_closed}</b> ({round(inc_closed/total_inc*100, 1)}%)</font>", c_cell),
+            Paragraph(f"<font color='#059669'><b>{inc_closed}</b> ({inc_closed_pct}%)</font>", c_cell),
             Paragraph(f"<font color='#D97706'><b>{inc_active}</b> ({inc_in_prog} en terreno)</font>", c_cell),
             Paragraph(f"<font color='#2563EB'><b>{inc_on_time}</b> ({sla_compliance_pct}%)</font>", c_cell),
-            Paragraph(f"<font color='#DC2626'><b>{inc_overdue}</b> ({round(100 - sla_compliance_pct, 1)}%)</font>", c_cell)
+            Paragraph(f"<font color='#DC2626'><b>{inc_overdue}</b> ({inc_overdue_pct}%)</font>", c_cell)
         ]
     ]
     t_inc_sum = Table(inc_summary_data, colWidths=[108, 108, 108, 108, 108])
@@ -2000,10 +1998,10 @@ def generate_cctv_executive_pdf_report(
     elements.append(t_inc_sum)
     elements.append(Spacer(1, 3))
 
-    # Matriz por nivel de criticidad
+    # Matriz por los 3 tipos de mantenimiento correctivo y sus SLAs vigentes
     inc_cat_data = [
         [
-            Paragraph("Categoría / Criticidad", c_header_dark),
+            Paragraph("Tipo de Mantenimiento Correctivo", c_header_dark),
             Paragraph("Meta SLA", c_header_dark),
             Paragraph("Total Registrados", c_header_dark),
             Paragraph("Resueltos", c_header_dark),
@@ -2011,45 +2009,36 @@ def generate_cctv_executive_pdf_report(
             Paragraph("Estado de Atención", c_header_dark)
         ],
         [
-            Paragraph("<b>Fallas Críticas</b> (Cámaras PTZ / Enlace)", c_cell_bold),
-            Paragraph("SLA &le; 4.0 hrs", c_cell),
-            Paragraph(f"<b>{crit_count}</b>", c_cell),
-            Paragraph(f"{crit_count - crit_active}", c_cell),
-            Paragraph(f"<font color='#DC2626'><b>{crit_active} activas</b></font>", c_cell),
-            Paragraph("<font color='#DC2626'>Prioridad Alta</font>", c_cell)
+            Paragraph("<b>Incidente sin traslado de equipos</b>", c_cell_bold),
+            Paragraph("SLA &le; 36.0 hrs", c_cell),
+            Paragraph(f"<b>{sin_traslado_count}</b>", c_cell),
+            Paragraph(f"{sin_traslado_count - sin_traslado_active}", c_cell),
+            Paragraph(f"<font color='#2563EB'><b>{sin_traslado_active} activos</b></font>", c_cell),
+            Paragraph("<font color='#2563EB'>Atención en Sitio</font>", c_cell)
         ],
         [
-            Paragraph("<b>Por Cambio de Componente</b> (Hardware)", c_cell_bold),
-            Paragraph("SLA &le; 24.0 hrs", c_cell),
-            Paragraph(f"<b>{cambio_count}</b>", c_cell),
-            Paragraph(f"{cambio_count - cambio_active}", c_cell),
-            Paragraph(f"<font color='#D97706'><b>{cambio_active} activas</b></font>", c_cell),
-            Paragraph("<font color='#D97706'>Reposición en Sitio</font>", c_cell)
+            Paragraph("<b>Incidente con traslado de equipos</b>", c_cell_bold),
+            Paragraph("SLA &le; 56.0 hrs", c_cell),
+            Paragraph(f"<b>{con_traslado_count}</b>", c_cell),
+            Paragraph(f"{con_traslado_count - con_traslado_active}", c_cell),
+            Paragraph(f"<font color='#D97706'><b>{con_traslado_active} activos</b></font>", c_cell),
+            Paragraph("<font color='#D97706'>Traslado / Laboratorio</font>", c_cell)
         ],
         [
-            Paragraph("<b>Fallas Menores</b> (Enfoque / FOV)", c_cell_bold),
-            Paragraph("SLA &le; 8.0 hrs", c_cell),
-            Paragraph(f"<b>{menor_count}</b>", c_cell),
-            Paragraph(f"{menor_count - menor_active}", c_cell),
-            Paragraph(f"{menor_active} activas", c_cell),
-            Paragraph("<font color='#2563EB'>Mantenimiento Leve</font>", c_cell)
-        ],
-        [
-            Paragraph("<b>Dispositivos Inactivos</b> (Energía / Cable)", c_cell_bold),
-            Paragraph("SLA &le; 12.0 hrs", c_cell),
-            Paragraph(f"<b>{inactivo_count}</b>", c_cell),
-            Paragraph(f"{inactivo_count - inactivo_active}", c_cell),
-            Paragraph(f"<font color='#DC2626'><b>{inactivo_active} activas</b></font>", c_cell),
-            Paragraph("<font color='#475569'>Revisión de Red</font>", c_cell)
+            Paragraph("<b>Corte de fibra Optica</b>", c_cell_bold),
+            Paragraph("SLA &le; 48.0 hrs", c_cell),
+            Paragraph(f"<b>{fibra_count}</b>", c_cell),
+            Paragraph(f"{fibra_count - fibra_active}", c_cell),
+            Paragraph(f"<font color='#DC2626'><b>{fibra_active} activos</b></font>", c_cell),
+            Paragraph("<font color='#DC2626'>Empalme de Fibra</font>", c_cell)
         ]
     ]
-    t_inc_cat = Table(inc_cat_data, colWidths=[150, 75, 75, 75, 85, 80])
+    t_inc_cat = Table(inc_cat_data, colWidths=[160, 70, 75, 70, 85, 80])
     t_inc_cat.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F1F5F9')),
         ('BACKGROUND', (0, 1), (-1, 1), colors.HexColor('#FFFFFF')),
         ('BACKGROUND', (0, 2), (-1, 2), colors.HexColor('#F8FAFC')),
         ('BACKGROUND', (0, 3), (-1, 3), colors.HexColor('#FFFFFF')),
-        ('BACKGROUND', (0, 4), (-1, 4), colors.HexColor('#F8FAFC')),
         ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
@@ -2062,6 +2051,7 @@ def generate_cctv_executive_pdf_report(
     # 4. BALANCE OPERATIVO DE MANTENIMIENTO PREVENTIVO E INFRAESTRUCTURA
     elements.append(Paragraph("4. BALANCE DE MANTENIMIENTO PREVENTIVO E INFRAESTRUCTURA", section_h))
 
+    maint_val_pct = round(maint_val_ok / total_maint * 100, 1) if total_maint > 0 else 0.0
     maint_summary_data = [
         [
             Paragraph("TOTAL PROTOCOLOS", c_header),
@@ -2072,7 +2062,7 @@ def generate_cctv_executive_pdf_report(
         ],
         [
             Paragraph(f"<b>{total_maint}</b>", c_cell_bold),
-            Paragraph(f"<font color='#059669'><b>{maint_val_ok}</b> ({round(maint_val_ok/total_maint*100, 1)}%)</font>", c_cell),
+            Paragraph(f"<font color='#059669'><b>{maint_val_ok}</b> ({maint_val_pct}%)</font>", c_cell),
             Paragraph(f"<font color='#7C3AED'><b>{maint_pending_val}</b> órdenes</font>", c_cell),
             Paragraph(f"<font color='#2563EB'><b>{maint_active}</b> ({maint_in_exec} en terreno)</font>", c_cell),
             Paragraph(f"<font color='#059669'><b>{proactivity_ratio}%</b></font>", c_cell)
@@ -2101,25 +2091,17 @@ def generate_cctv_executive_pdf_report(
             Paragraph("Equipos en Cobertura", c_header_dark)
         ],
         [
-            Paragraph("<b>Preventivo Mensual</b>", c_cell_bold),
-            Paragraph(f"<b>{maint_mensual}</b> protocolos", c_cell),
-            Paragraph("Revisión de Óptica, Voltajes PoE, Grabación NVR y Sellado", c_cell),
-            Paragraph("7 Puntos de Red", c_cell),
-            Paragraph(f"{total_devices} Dispositivos", c_cell)
-        ],
-        [
-            Paragraph("<b>Inspección Rutinaria</b>", c_cell_bold),
-            Paragraph(f"<b>{maint_rutinaria}</b> rondas", c_cell),
-            Paragraph("Diagnóstico en terreno, limpieza exterior y enlaces de red", c_cell),
-            Paragraph("7 Puntos de Red", c_cell),
+            Paragraph("<b>Mantenimiento Preventivo Programado</b>", c_cell_bold),
+            Paragraph(f"<b>{total_maint}</b> órdenes", c_cell),
+            Paragraph("Limpieza y Revisión (Mínimo 4 veces al año, intervalo &ge; 3 meses)", c_cell),
+            Paragraph(f"{total_points} Puntos de Red", c_cell),
             Paragraph(f"{total_devices} Dispositivos", c_cell)
         ]
     ]
-    t_maint_scope = Table(maint_scope_data, colWidths=[120, 90, 190, 70, 70])
+    t_maint_scope = Table(maint_scope_data, colWidths=[125, 80, 195, 70, 70])
     t_maint_scope.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F1F5F9')),
         ('BACKGROUND', (0, 1), (-1, 1), colors.HexColor('#FFFFFF')),
-        ('BACKGROUND', (0, 2), (-1, 2), colors.HexColor('#F8FAFC')),
         ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
@@ -2132,6 +2114,7 @@ def generate_cctv_executive_pdf_report(
     # 5. RECOMENDACIONES ESTRATÉGICAS PARA LA ALCALDÍA Y POLICÍA NACIONAL
     elements.append(Paragraph("5. CONCLUSIONES ESTRATÉGICAS Y PLAN DE ACCIÓN RECOMENDADO", section_h))
 
+    pts_detail_str = f" ({', '.join(critical_point_names)})" if critical_point_names else ""
     rec_data = [
         [
             Paragraph("<b>Prioridad</b>", c_header_dark),
@@ -2142,8 +2125,8 @@ def generate_cctv_executive_pdf_report(
             Paragraph("<font color='#DC2626'><b>ALTA</b></font>", c_cell),
             Paragraph("<b>Recuperación de Disponibilidad</b>", c_cell_bold),
             Paragraph(
-                f"Focalizar cuadrillas en los <b>{critical_points} puntos con fallas</b> (Terminal de Transportes, Parque Arqueológico y Colegio CRRC) "
-                f"reemplazando switches PoE y fuentes averiadas para restablecer la disponibilidad por encima de la meta contractual del 95%.",
+                f"Focalizar cuadrillas en los <b>{critical_points} puntos con novedades</b>{pts_detail_str} "
+                f"para restablecer la disponibilidad por encima de la meta contractual del 95%.",
                 card_body
             )
         ],
@@ -2151,8 +2134,8 @@ def generate_cctv_executive_pdf_report(
             Paragraph("<font color='#D97706'><b>MEDIA</b></font>", c_cell),
             Paragraph("<b>Optimización del MTTR</b>", c_cell_bold),
             Paragraph(
-                f"Implementar stock de repuestos críticos en la sede para reducir el tiempo medio de reparación de <b>{mttr_val} hacia la meta de 4.0 hrs</b>, "
-                f"evitando penalidades por vencimiento de ventanas de SLA.",
+                f"Mantener stock de repuestos en la sede para sostener el tiempo medio de reparación (<b>{mttr_val}</b>) "
+                f"dentro de las metas SLA vigentes (&le; 36h sin traslado, &le; 48h fibra óptica, &le; 56h con traslado).",
                 card_body
             )
         ],
