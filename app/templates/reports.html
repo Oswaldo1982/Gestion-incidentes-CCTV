@@ -61,6 +61,20 @@
                     </svg>
                     <span>Informe Ejecutivo</span>
                 </a>
+
+                <!-- Opción 3: Informe Mensual por Sitio -->
+                <a :href="getMonthlySitePdfUrl()"
+                    href="/reports/export/monthly-site-pdf?period=monthly{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}"
+                    download
+                    class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-600 active:scale-95 text-white text-xs font-bold shadow-md shadow-blue-700/25 transition">
+                    <svg class="w-4 h-4 text-blue-100" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span>Informe Mensual por Sitio</span>
+                </a>
             </div>
         </div>
 
@@ -830,6 +844,13 @@
                     base += '&start_date=' + encodeURIComponent(this.customStart) + '&end_date=' + encodeURIComponent(this.customEnd);
                 }
                 return base;
+            },
+
+            getMonthlySitePdfUrl() {
+                if (this.currentPeriod === 'custom' && this.customStart && this.customEnd) {
+                    return '/reports/export/monthly-site-pdf?period=custom&start_date=' + encodeURIComponent(this.customStart) + '&end_date=' + encodeURIComponent(this.customEnd);
+                }
+                return '/reports/export/monthly-site-pdf?period=monthly';
             },
 
             renderAllCharts() {

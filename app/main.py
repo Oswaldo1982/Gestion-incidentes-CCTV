@@ -38,7 +38,7 @@ from app.services.license_service import check_license_validity, get_active_lice
 from app.services.audit_service import create_audit_log
 from app.services.realtime_service import realtime_manager
 from app.services.email_service import send_temporary_password_email
-from app.services.report_service import get_reports_statistics, generate_cctv_pdf_report, generate_validation_conformity_pdf, generate_cctv_executive_pdf_report
+from app.services.report_service import get_reports_statistics, generate_cctv_pdf_report, generate_validation_conformity_pdf, generate_cctv_executive_pdf_report, generate_cctv_monthly_site_pdf_report
 from app.routers import auth, users, license
 from app.routers import sites as sites_api
 from app.routers import incidents as incidents_api
@@ -4125,6 +4125,59 @@ def export_cctv_executive_pdf_report(
 
     clean_site_slug = current_site["id"].replace("-", "_")
     filename = f"informe_ejecutivo_cctv_{clean_site_slug}_{period}_{start_dt.strftime('%Y%m%d')}_{end_dt.strftime('%Y%m%d')}.pdf"
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename=\"{filename}\"",
+            "Cache-Control": "no-cache, no-store, must-revalidate"
+        }
+    )
+
+
+@app.get("/reports/export/monthly-site-pdf")
+def export_cctv_monthly_site_pdf_report(
+    request: Request,
+    period: str = Query("monthly"),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+    db: Session = Depends(get_db)
+):
+    """Genera y descarga el Informe Mensual por Sitio en PDF con datos reales por cada sitio físico."""
+    if not current_user:
+        return RedirectResponse(url="/select-site", status_code=status.HTTP_302_FOUND)
+
+    current_site = get_current_site(request, db=db)
+    effective_period = "custom" if (period == "custom" and start_date and end_date) else "monthly"
+    start_dt, end_dt, period_label = resolve_date_range(effective_period, start_date, end_date)
+
+    pdf_bytes = generate_cctv_monthly_site_pdf_report(
+        db=db,
+        current_site=current_site,
+        start_date=start_dt,
+        end_date=end_dt,
+        requested_by=current_user,
+        period_label=period_label
+    )
+
+    create_audit_log(
+        db,
+        user_id=current_user.id,
+        username=current_user.username,
+        action="MONTHLY_SITE_PDF_REPORT_GENERATED",
+        details={
+            "site": current_site["full_name"],
+            "period": effective_period,
+            "period_label": period_label,
+            "range": f"{start_dt.strftime('%Y-%m-%d')} - {end_dt.strftime('%Y-%m-%d')}"
+        }
+    )
+    db.commit()
+
+    clean_site_slug = current_site["id"].replace("-", "_")
+    filename = f"informe_mensual_por_sitio_{clean_site_slug}_{start_dt.strftime('%Y%m%d')}_{end_dt.strftime('%Y%m%d')}.pdf"
 
     return Response(
         content=pdf_bytes,

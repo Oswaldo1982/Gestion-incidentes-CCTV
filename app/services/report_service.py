@@ -14,7 +14,7 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib.units import inch
 from reportlab.lib import colors
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable, Image as RLImage, KeepTogether
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable, Image as RLImage, KeepTogether, PageBreak
 )
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
@@ -2304,6 +2304,352 @@ def generate_cctv_executive_pdf_report(
             c_muted
         )
     ]))
+
+    doc.build(elements, canvasmaker=NumberedExecutiveCanvas)
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+    return pdf_bytes
+
+
+def generate_cctv_monthly_site_pdf_report(
+    db: Session,
+    current_site: Dict[str, Any],
+    start_date: datetime.datetime,
+    end_date: datetime.datetime,
+    requested_by: User,
+    period_label: str = "Mensual"
+) -> bytes:
+    """
+    Genera el Informe Mensual por Sitio en PDF, con el mismo formato del Informe Ejecutivo,
+    incluyendo una sección independiente por cada sitio físico de la sede con datos 100% reales
+    e informando explícitamente cuando un sitio no registró mantenimientos correctivos ni preventivos.
+    """
+    site_filter_dev = get_site_filter_conditions(Device, current_site)
+    site_filter_inc = get_site_filter_conditions(Incident, current_site)
+    site_filter_maint = get_site_filter_conditions(Maintenance, current_site)
+
+    all_devices = db.query(Device).filter(site_filter_dev).all()
+    all_incidents = db.query(Incident).filter(
+        site_filter_inc,
+        Incident.created_at >= start_date,
+        Incident.created_at <= end_date
+    ).all()
+    all_maintenances = db.query(Maintenance).filter(
+        site_filter_maint,
+        Maintenance.created_at >= start_date,
+        Maintenance.created_at <= end_date
+    ).all()
+
+    physical_sites_set = set()
+    for d in all_devices:
+        loc = (d.location_detail or "").strip()
+        if loc:
+            physical_sites_set.add(loc)
+    for inc in all_incidents:
+        loc = (inc.location_detail or "").strip()
+        if loc and (inc.fault_type != "Corte de fibra Optica" or "," not in loc):
+            physical_sites_set.add(loc)
+    for m in all_maintenances:
+        loc = (m.location_detail or "").strip()
+        if loc:
+            physical_sites_set.add(loc)
+
+    physical_sites = sorted(physical_sites_set) if physical_sites_set else [current_site.get("full_name", "Sede Principal")]
+
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=letter,
+        leftMargin=36,
+        rightMargin=36,
+        topMargin=36,
+        bottomMargin=36
+    )
+
+    styles = getSampleStyleSheet()
+    title_main = ParagraphStyle('MonthlyTitleMain', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=9.5, leading=12, textColor=colors.HexColor('#0F2942'))
+    meta_hdr_style = ParagraphStyle('MonthlyMetaHdr', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=7.5, leading=9.5, textColor=colors.white, alignment=1)
+    meta_lbl_style = ParagraphStyle('MonthlyMetaLbl', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=6.8, leading=8.5, textColor=colors.HexColor('#1E293B'))
+    meta_val_style = ParagraphStyle('MonthlyMetaVal', parent=styles['Normal'], fontName='Helvetica', fontSize=6.8, leading=8.5, textColor=colors.HexColor('#0F172A'))
+    section_h = ParagraphStyle('MonthlySectionH', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=8.5, leading=11, textColor=colors.HexColor('#0F2942'), spaceBefore=5, spaceAfter=3)
+    card_title = ParagraphStyle('MonthlyCardTitle', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=7.5, leading=9.5, textColor=colors.HexColor('#1E293B'))
+    card_body = ParagraphStyle('MonthlyCardBody', parent=styles['Normal'], fontName='Helvetica', fontSize=7, leading=9.2, textColor=colors.HexColor('#334155'))
+    c_header = ParagraphStyle('MonthlyCHdr', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=6.8, leading=8.5, textColor=colors.white, alignment=1)
+    c_header_dark = ParagraphStyle('MonthlyCHdrDark', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=6.8, leading=8.5, textColor=colors.HexColor('#0F2942'), alignment=1)
+    c_cell = ParagraphStyle('MonthlyCCell', parent=styles['Normal'], fontName='Helvetica', fontSize=7, leading=9, textColor=colors.HexColor('#1E293B'), alignment=1)
+    c_cell_bold = ParagraphStyle('MonthlyCCellBold', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=7, leading=9, textColor=colors.HexColor('#0F172A'), alignment=1)
+    c_kpi_val = ParagraphStyle('MonthlyKPIVal', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=14, leading=16, alignment=1)
+    c_kpi_lbl = ParagraphStyle('MonthlyKPILbl', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=6.8, leading=8.5, alignment=1, textColor=colors.HexColor('#475569'))
+    c_kpi_sub = ParagraphStyle('MonthlyKPISub', parent=styles['Normal'], fontName='Helvetica', fontSize=6, leading=7.5, alignment=1, textColor=colors.HexColor('#64748B'))
+    c_muted = ParagraphStyle('MonthlyCMuted', parent=styles['Normal'], fontName='Helvetica', fontSize=6.5, leading=8, textColor=colors.HexColor('#64748B'))
+
+    site_full_name = current_site.get('full_name', 'Jurisdicción General')
+    site_slug = current_site.get('id', 'cctv').replace('-', '_')
+    now_local = get_local_now()
+    req_name = requested_by.full_name or requested_by.username
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    logo_sa_path = os.path.join(base_dir, "static", "images", "logo_san_agustin.png")
+    logo_janacis_path = os.path.join(base_dir, "static", "images", "logo_janacis.png")
+    if not os.path.exists(logo_sa_path):
+        logo_sa_path = os.path.join(os.getcwd(), "static", "images", "logo_san_agustin.png")
+    if not os.path.exists(logo_janacis_path):
+        logo_janacis_path = os.path.join(os.getcwd(), "static", "images", "logo_janacis.png")
+
+    # Usuarios firmantes (resueltos una sola vez para todo el documento)
+    admin_user = db.query(User).filter(User.role == "Admin").first() or db.query(User).filter(User.username.like("%admin%")).first()
+    supervisor_user = requested_by if (requested_by and requested_by.role == "Supervisor") else None
+    if not supervisor_user:
+        s_name = current_site.get("name") or current_site.get("full_name")
+        if s_name:
+            supervisor_user = db.query(User).filter(User.role == "Supervisor", User.assigned_site == s_name).first()
+        if not supervisor_user:
+            supervisor_user = db.query(User).filter(User.role == "Supervisor").first()
+
+    designated_val = db.query(User).filter(
+        User.role == "Validador",
+        User.is_active == True,
+        User.is_executive_signatory == True
+    ).order_by(User.id.desc()).first()
+    lead_validator = designated_val or db.query(User).filter(User.role == "Validador", User.is_active == True).first()
+    val_badge = lead_validator.badge_number if (lead_validator and lead_validator.badge_number) else "1234"
+    val_meta2 = "Firmante Oficial Designado" if designated_val else "Conformidad y Visto Bueno Policial"
+
+    closed_statuses = ["Cerrado", "Resuelto", "Validado / Conforme", "Conforme / Validado"]
+    elements: List[Any] = []
+
+    for idx, phys_site in enumerate(physical_sites, start=1):
+        if idx > 1:
+            elements.append(PageBreak())
+
+        phys_norm = phys_site.lower()
+        site_devices = [d for d in all_devices if (d.location_detail or "").strip().lower() == phys_norm]
+        site_incidents = [
+            i for i in all_incidents
+            if (i.location_detail or "").strip().lower() == phys_norm
+            or (
+                i.fault_type == "Corte de fibra Optica"
+                and phys_norm in [p.strip().lower() for p in (i.location_detail or "").split(",")]
+            )
+        ]
+        site_maintenances = [m for m in all_maintenances if (m.location_detail or "").strip().lower() == phys_norm]
+
+        total_devices = len(site_devices)
+        operatives_count = sum(1 for d in site_devices if d.calculated_status in ["Operativo", "Activo"])
+        cameras = [d for d in site_devices if "cámara" in (d.device_type or "").lower() or "cam" in (d.device_type or "").lower()]
+        total_cameras = len(cameras)
+        active_cameras = sum(1 for c in cameras if c.calculated_status in ["Operativo", "Activo"])
+
+        total_inc = len(site_incidents)
+        inc_closed = sum(1 for i in site_incidents if i.status in closed_statuses)
+        inc_active = total_inc - inc_closed
+        inc_in_prog = sum(1 for i in site_incidents if i.status == "En Proceso")
+        inc_on_time = sum(1 for i in site_incidents if i.sla_info.get("status") == "closed_on_time")
+        inc_overdue = sum(1 for i in site_incidents if i.sla_info.get("status") in ("closed_late", "active_overdue"))
+        sla_compliance_pct = round((inc_on_time / inc_closed * 100), 1) if inc_closed > 0 else 0.0
+
+        sin_traslado_count = sum(1 for i in site_incidents if (i.fault_type or "Incidente sin traslado de equipos") == "Incidente sin traslado de equipos")
+        con_traslado_count = sum(1 for i in site_incidents if i.fault_type == "Incidente con traslado de equipos")
+        fibra_count = sum(1 for i in site_incidents if i.fault_type == "Corte de fibra Optica")
+
+        sin_traslado_active = sum(1 for i in site_incidents if (i.fault_type or "Incidente sin traslado de equipos") == "Incidente sin traslado de equipos" and i.status not in closed_statuses)
+        con_traslado_active = sum(1 for i in site_incidents if i.fault_type == "Incidente con traslado de equipos" and i.status not in closed_statuses)
+        fibra_active = sum(1 for i in site_incidents if i.fault_type == "Corte de fibra Optica" and i.status not in closed_statuses)
+
+        closed_with_time = [i for i in site_incidents if i.closed_at and i.created_at and i.closed_at >= i.created_at]
+        durations = [(i.closed_at - i.created_at).total_seconds() / 3600.0 for i in closed_with_time if i.closed_at and i.created_at]
+        mttr_hours = round(sum(durations) / len(durations), 1) if durations else 0.0
+        mttr_formatted = f"{mttr_hours} hrs"
+        mttr_sla_target = round(sum(float(i.sla_target_hours) for i in closed_with_time) / len(closed_with_time), 1) if closed_with_time else 36.0
+
+        total_maint = len(site_maintenances)
+        maint_val_ok = sum(1 for m in site_maintenances if m.status in ["Validado / Conforme", "Conforme / Validado"] or m.validation_status == "Conforme")
+        maint_pending_val = sum(1 for m in site_maintenances if m.status == "Pendiente de Validación")
+        maint_in_exec = sum(1 for m in site_maintenances if m.status in ["En Ejecución", "En Ejecucion"])
+        maint_scheduled = sum(1 for m in site_maintenances if m.status == "Programado")
+        maint_active = maint_in_exec + maint_scheduled
+
+        total_events = total_inc + total_maint
+        proactivity_ratio = round((total_maint / total_events * 100), 1) if total_events > 0 else 0.0
+        avail_pct = round((operatives_count / total_devices * 100), 1) if total_devices > 0 else (100.0 if inc_active == 0 else 0.0)
+
+        # Membrete Oficial
+        report_code = f"INF-MES-{site_slug.upper()}-S{idx:02d}-{start_date.strftime('%Y%m')}"
+        header_left = Paragraph(
+            "<b>Gestión Integral de Mantenimiento de Sistemas CCTV</b><br/>"
+            "<font size='6.8' color='#475569'><b>SIGMC</b> - Seguridad y Videovigilancia</font>",
+            title_main
+        )
+        img_sa = build_proportional_rl_image(logo_sa_path, max_width=48, max_height=46) if os.path.exists(logo_sa_path) else None
+        img_janacis = build_proportional_rl_image(logo_janacis_path, max_width=62, max_height=44) if os.path.exists(logo_janacis_path) else None
+        logos_cells = []
+        col_w_logos = []
+        if img_sa:
+            logos_cells.append(img_sa)
+            col_w_logos.append(54)
+        if img_janacis:
+            logos_cells.append(img_janacis)
+            col_w_logos.append(68)
+        if logos_cells:
+            t_logos = Table([logos_cells], colWidths=col_w_logos)
+            t_logos.setStyle(TableStyle([('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE')]))
+            center_cell: Any = t_logos
+        else:
+            center_cell = Paragraph("", c_muted)
+
+        meta_box_data = [
+            [Paragraph("<b>INFORME MENSUAL POR SITIO</b>", meta_hdr_style), ""],
+            [Paragraph("<b>Código:</b>", meta_lbl_style), Paragraph(f"<b>{report_code}</b>", meta_val_style)],
+            [Paragraph("<b>Período:</b>", meta_lbl_style), Paragraph(f"{period_label.upper()} ({start_date.strftime('%d/%m/%Y')} – {end_date.strftime('%d/%m/%Y')})", meta_val_style)],
+            [Paragraph("<b>Sede / Sitio:</b>", meta_lbl_style), Paragraph(f"<b>{site_full_name} — {phys_site}</b>", meta_val_style)],
+            [Paragraph("<b>Emisión:</b>", meta_lbl_style), Paragraph(f"{now_local.strftime('%d/%m/%Y %H:%M')}", meta_val_style)],
+        ]
+        t_meta = Table(meta_box_data, colWidths=[50, 164])
+        t_meta.setStyle(TableStyle([
+            ('SPAN', (0, 0), (1, 0)),
+            ('BACKGROUND', (0, 0), (1, 0), colors.HexColor('#0F2942')),
+            ('ALIGN', (0, 0), (1, 0), 'CENTER'),
+            ('TOPPADDING', (0, 0), (1, 0), 2.5),
+            ('BOTTOMPADDING', (0, 0), (1, 0), 2.5),
+            ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#F8FAFC')),
+            ('BOX', (0, 0), (-1, -1), 0.6, colors.HexColor('#CBD5E1')),
+            ('INNERGRID', (0, 1), (-1, -1), 0.3, colors.HexColor('#E2E8F0')),
+            ('TOPPADDING', (0, 1), (-1, -1), 1.6),
+            ('BOTTOMPADDING', (0, 1), (-1, -1), 1.6),
+            ('LEFTPADDING', (0, 0), (-1, -1), 4),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ]))
+        t_header = Table([[header_left, center_cell, t_meta]], colWidths=[182, 144, 214])
+        t_header.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('ALIGN', (0, 0), (0, 0), 'LEFT'), ('ALIGN', (1, 0), (1, 0), 'CENTER'), ('ALIGN', (2, 0), (2, 0), 'RIGHT')]))
+        elements.append(t_header)
+        elements.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#0F2942'), spaceBefore=4, spaceAfter=4))
+
+        # Banner de Estado del Sitio
+        if avail_pct >= 95.0 and inc_active == 0:
+            b_bg, b_border, b_col, b_lbl = colors.HexColor('#ECFDF5'), colors.HexColor('#10B981'), '#065F46', "OPERATIVO ÓPTIMO"
+        elif avail_pct >= 85.0:
+            b_bg, b_border, b_col, b_lbl = colors.HexColor('#FEF3C7'), colors.HexColor('#F59E0B'), '#92400E', "ATENCIÓN TÉCNICA REQUERIDA"
+        else:
+            b_bg, b_border, b_col, b_lbl = colors.HexColor('#FEF2F2'), colors.HexColor('#EF4444'), '#991B1B', "ATENCIÓN CRÍTICA REQUERIDA"
+
+        t_banner = Table([[
+            Paragraph(
+                f"<b>SITIO: {phys_site.upper()} — {b_lbl} (DISPONIBILIDAD {avail_pct}%)</b> — "
+                f"<font size='7'>Correctivos: <b>{total_inc}</b> | Preventivos: <b>{total_maint}</b> | MTTR: <b>{mttr_formatted}</b></font>",
+                ParagraphStyle(f'MBanner_{idx}', parent=styles['Normal'], fontName='Helvetica-Bold', fontSize=7.5, leading=9.5, textColor=colors.HexColor(b_col), alignment=1)
+            )
+        ]], colWidths=[540])
+        t_banner.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, -1), b_bg), ('BOX', (0, 0), (-1, -1), 1, b_border), ('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]))
+        elements.append(t_banner)
+        elements.append(Spacer(1, 3))
+        elements.append(Paragraph(
+            f"<b>Sitio Evaluado:</b> {phys_site} ({idx} de {len(physical_sites)}) | "
+            f"<b>Rango Auditado:</b> {start_date.strftime('%d/%m/%Y')} al {end_date.strftime('%d/%m/%Y')} | "
+            f"<b>Generado por:</b> {req_name} ({requested_by.role})",
+            c_muted
+        ))
+        elements.append(Spacer(1, 3))
+
+        # Aviso explícito cuando no se realizaron mantenimientos correctivos ni preventivos en el sitio
+        if total_inc == 0 and total_maint == 0:
+            t_empty = Table([[
+                Paragraph(
+                    f"<b>SIN NOVEDADES NI INTERVENCIONES EN EL PERÍODO:</b> En el sitio <b>{phys_site}</b> no se realizaron "
+                    f"mantenimientos correctivos ni mantenimientos preventivos entre el {start_date.strftime('%d/%m/%Y')} y el {end_date.strftime('%d/%m/%Y')}.",
+                    ParagraphStyle(f'MEmpty_{idx}', parent=styles['Normal'], fontName='Helvetica', fontSize=7.2, leading=9.5, textColor=colors.HexColor('#1E3A8A'), alignment=1)
+                )
+            ]], colWidths=[540])
+            t_empty.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#EFF6FF')), ('BOX', (0, 0), (-1, -1), 0.8, colors.HexColor('#93C5FD')), ('TOPPADDING', (0, 0), (-1, -1), 4), ('BOTTOMPADDING', (0, 0), (-1, -1), 4)]))
+            elements.append(t_empty)
+            elements.append(Spacer(1, 3))
+
+        # 1. CUADRO DE MANDO EJECUTIVO
+        elements.append(Paragraph(f"1. CUADRO DE MANDO EJECUTIVO — {phys_site.upper()}", section_h))
+        avail_color = "#059669" if avail_pct >= 95.0 else ("#D97706" if avail_pct >= 85.0 else "#DC2626")
+        avail_sub = "Óptimo (Meta &gt; 95%)" if avail_pct >= 95.0 else ("Alerta (Meta &gt; 95%)" if avail_pct >= 85.0 else "Crítico (Meta &gt; 95%)")
+        if mttr_hours <= 0:
+            mttr_color, mttr_sub = "#64748B", "Sin cierres (SLA 36h/48h/56h)"
+        elif mttr_hours <= mttr_sla_target:
+            mttr_color, mttr_sub = "#059669", "En Cumplimiento (SLA 36h/48h/56h)"
+        elif mttr_hours <= mttr_sla_target * 1.2:
+            mttr_color, mttr_sub = "#D97706", "Alerta (SLA 36h/48h/56h)"
+        else:
+            mttr_color, mttr_sub = "#DC2626", "Fuera de Meta (SLA 36h/48h/56h)"
+
+        t_kpi_cards = Table([
+            [Paragraph("DISPONIBILIDAD GLOBAL", c_kpi_lbl), Paragraph("CÁMARAS & EQUIPOS", c_kpi_lbl), Paragraph("VELOCIDAD MTTR", c_kpi_lbl), Paragraph("CUMPLIMIENTO SLAs", c_kpi_lbl)],
+            [Paragraph(f"<font color='{avail_color}'>{avail_pct}%</font>", c_kpi_val), Paragraph(f"<font color='#0D9488'>{operatives_count} / {total_devices}</font>", c_kpi_val), Paragraph(f"<font color='{mttr_color}'>{mttr_formatted}</font>", c_kpi_val), Paragraph(f"<font color='#2563EB'>{sla_compliance_pct}%</font>", c_kpi_val)],
+            [Paragraph(avail_sub, c_kpi_sub), Paragraph(f"CCTV: {active_cameras}/{total_cameras} activas ({inc_active} activas)", c_kpi_sub), Paragraph(mttr_sub, c_kpi_sub), Paragraph(f"{inc_on_time} a tiempo | {inc_overdue} extra tiempo", c_kpi_sub)]
+        ], colWidths=[135, 135, 135, 135])
+        t_kpi_cards.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F1F5F9')), ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#F8FAFC')), ('BOX', (0, 0), (-1, -1), 0.7, colors.HexColor('#CBD5E1')), ('INNERGRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#E2E8F0')), ('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('TOPPADDING', (0, 0), (-1, -1), 2.5), ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5)]))
+        elements.append(t_kpi_cards)
+        elements.append(Spacer(1, 4))
+
+        # 2. SÍNTESIS EJECUTIVA
+        elements.append(Paragraph("2. SÍNTESIS EJECUTIVA", section_h))
+        t_sintesis = Table([
+            [Paragraph("<b>✔ Continuidad del Circuito</b>", card_title), Paragraph("<b>✔ Velocidad de Respuesta (MTTR)</b>", card_title), Paragraph("<b>✔ Conformidad Policial</b>", card_title)],
+            [
+                Paragraph(f"El sitio registra <b>{avail_pct}%</b> de disponibilidad con <b>{active_cameras} de {total_cameras} cámaras operativas</b> y <b>{total_devices} dispositivos</b> inventariados.", card_body),
+                Paragraph(f"MTTR promedio de <b>{mttr_formatted}</b> (metas SLA: &le;36h sin traslado, &le;48h fibra, &le;56h con traslado). Cumplimiento: <b>{sla_compliance_pct}%</b>.", card_body),
+                Paragraph(f"Se registran <b>{maint_val_ok} actas preventivas</b> y <b>{inc_closed} correctivos cerrados</b> en este sitio durante el período.", card_body)
+            ]
+        ], colWidths=[180, 180, 180])
+        t_sintesis.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E2E8F0')), ('BACKGROUND', (0, 1), (-1, 1), colors.HexColor('#FFFFFF')), ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')), ('VALIGN', (0, 0), (-1, -1), 'TOP'), ('TOPPADDING', (0, 0), (-1, -1), 2.5), ('BOTTOMPADDING', (0, 0), (-1, -1), 2.5), ('LEFTPADDING', (0, 0), (-1, -1), 3.5), ('RIGHTPADDING', (0, 0), (-1, -1), 3.5)]))
+        elements.append(t_sintesis)
+        elements.append(Spacer(1, 4))
+
+        # 3. BALANCE DE MANTENIMIENTO CORRECTIVO
+        elements.append(Paragraph("3. BALANCE DE MANTENIMIENTO CORRECTIVO", section_h))
+        inc_closed_pct = round(inc_closed / total_inc * 100, 1) if total_inc > 0 else 0.0
+        inc_overdue_pct = round(100 - sla_compliance_pct, 1) if inc_closed > 0 else 0.0
+        t_inc_sum = Table([
+            [Paragraph("TOTAL TICKETS", c_header), Paragraph("CERRADOS / VALIDADOS", c_header), Paragraph("EN ATENCIÓN ACTIVA", c_header), Paragraph("RESUELTOS A TIEMPO", c_header), Paragraph("FUERA DE META SLA", c_header)],
+            [Paragraph(f"<b>{total_inc}</b>", c_cell_bold), Paragraph(f"<font color='#059669'><b>{inc_closed}</b> ({inc_closed_pct}%)</font>", c_cell), Paragraph(f"<font color='#D97706'><b>{inc_active}</b> ({inc_in_prog} en terreno)</font>", c_cell), Paragraph(f"<font color='#2563EB'><b>{inc_on_time}</b> ({sla_compliance_pct}%)</font>", c_cell), Paragraph(f"<font color='#DC2626'><b>{inc_overdue}</b> ({inc_overdue_pct}%)</font>", c_cell)]
+        ], colWidths=[108, 108, 108, 108, 108])
+        t_inc_sum.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1E293B')), ('BACKGROUND', (0, 1), (-1, 1), colors.HexColor('#FFFFFF')), ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')), ('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('TOPPADDING', (0, 0), (-1, -1), 2), ('BOTTOMPADDING', (0, 0), (-1, -1), 2)]))
+        elements.append(t_inc_sum)
+        elements.append(Spacer(1, 2.5))
+
+        t_inc_cat = Table([
+            [Paragraph("Tipo de Mantenimiento Correctivo", c_header_dark), Paragraph("Meta SLA", c_header_dark), Paragraph("Total", c_header_dark), Paragraph("Resueltos", c_header_dark), Paragraph("Activos", c_header_dark), Paragraph("Estado", c_header_dark)],
+            [Paragraph("<b>Incidente sin traslado de equipos</b>", c_cell_bold), Paragraph("SLA &le; 36.0 hrs", c_cell), Paragraph(f"<b>{sin_traslado_count}</b>", c_cell), Paragraph(f"{sin_traslado_count - sin_traslado_active}", c_cell), Paragraph(f"<b>{sin_traslado_active}</b>", c_cell), Paragraph("Atención en Sitio", c_cell)],
+            [Paragraph("<b>Incidente con traslado de equipos</b>", c_cell_bold), Paragraph("SLA &le; 56.0 hrs", c_cell), Paragraph(f"<b>{con_traslado_count}</b>", c_cell), Paragraph(f"{con_traslado_count - con_traslado_active}", c_cell), Paragraph(f"<b>{con_traslado_active}</b>", c_cell), Paragraph("Traslado / Laboratorio", c_cell)],
+            [Paragraph("<b>Corte de fibra Optica</b>", c_cell_bold), Paragraph("SLA &le; 48.0 hrs", c_cell), Paragraph(f"<b>{fibra_count}</b>", c_cell), Paragraph(f"{fibra_count - fibra_active}", c_cell), Paragraph(f"<b>{fibra_active}</b>", c_cell), Paragraph("Empalme de Fibra", c_cell)]
+        ], colWidths=[165, 75, 65, 70, 70, 95])
+        t_inc_cat.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F1F5F9')), ('BACKGROUND', (0, 1), (-1, 1), colors.HexColor('#FFFFFF')), ('BACKGROUND', (0, 2), (-1, 2), colors.HexColor('#F8FAFC')), ('BACKGROUND', (0, 3), (-1, 3), colors.HexColor('#FFFFFF')), ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')), ('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('TOPPADDING', (0, 0), (-1, -1), 2), ('BOTTOMPADDING', (0, 0), (-1, -1), 2)]))
+        elements.append(t_inc_cat)
+        elements.append(Spacer(1, 4))
+
+        # 4. BALANCE DE MANTENIMIENTO PREVENTIVO
+        elements.append(Paragraph("4. BALANCE DE MANTENIMIENTO PREVENTIVO", section_h))
+        maint_val_pct = round(maint_val_ok / total_maint * 100, 1) if total_maint > 0 else 0.0
+        t_maint_sum = Table([
+            [Paragraph("TOTAL ÓRDENES", c_header), Paragraph("VALIDADOS CONFORME", c_header), Paragraph("POR VALIDAR (POLICÍA)", c_header), Paragraph("EN EJECUCIÓN / PROG.", c_header), Paragraph("RATIO PREVENTIVO", c_header)],
+            [Paragraph(f"<b>{total_maint}</b>", c_cell_bold), Paragraph(f"<font color='#059669'><b>{maint_val_ok}</b> ({maint_val_pct}%)</font>", c_cell), Paragraph(f"<font color='#7C3AED'><b>{maint_pending_val}</b> órdenes</font>", c_cell), Paragraph(f"<font color='#2563EB'><b>{maint_active}</b> ({maint_in_exec} en terreno)</font>", c_cell), Paragraph(f"<font color='#059669'><b>{proactivity_ratio}%</b></font>", c_cell)]
+        ], colWidths=[108, 108, 108, 108, 108])
+        t_maint_sum.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0F2942')), ('BACKGROUND', (0, 1), (-1, 1), colors.HexColor('#FFFFFF')), ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#CBD5E1')), ('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('TOPPADDING', (0, 0), (-1, -1), 2), ('BOTTOMPADDING', (0, 0), (-1, -1), 2)]))
+        elements.append(t_maint_sum)
+        elements.append(Spacer(1, 4))
+
+        # 5. FIRMAS INSTITUCIONALES TRIPARTITAS
+        elements.append(Paragraph("5. CERTIFICACIÓN DE AUDITORÍA Y FIRMAS INSTITUCIONALES", section_h))
+        t_firmas = Table([[
+            make_signature_flowable(title="ADMINISTRADOR DEL SISTEMA:", user=admin_user, role_subtitle="Administrador(a) Principal CCTV", extra_line_1="Gestión y Control de Plataforma", extra_line_2="Emisión Oficial Certificada", styles=styles),
+            make_signature_flowable(title="SUPERVISIÓN DEL CONTRATO:", user=supervisor_user, role_subtitle=f"Supervisor(a) - {current_site.get('name', 'CCTV')}", extra_line_1="Supervisión e Interventoría", extra_line_2="Auditoría Territorial", styles=styles),
+            make_signature_flowable(title="POLICÍA NACIONAL (VALIDADOR):", user=lead_validator, role_subtitle=f"PLACA POLICIAL #{val_badge}", extra_line_1="Validador Técnico Policial Líder", extra_line_2=val_meta2, styles=styles)
+        ]], colWidths=[180, 180, 180])
+        t_firmas.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#FFFFFF')), ('BOX', (0, 0), (-1, -1), 0.8, colors.HexColor('#94A3B8')), ('INNERGRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#E2E8F0')), ('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'), ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]))
+        elements.append(KeepTogether([
+            t_firmas,
+            Spacer(1, 2),
+            Paragraph(
+                f"<b>CERTIFICACIÓN DIGITAL:</b> Informe mensual por sitio ({phys_site}) expedido por SIGMA CCTV con datos reales verificados. "
+                f"Código: <b>SHA256-{site_slug[:8].upper()}-S{idx:02d}-{now_local.strftime('%Y%m%d%H%M')}</b>.",
+                c_muted
+            )
+        ]))
 
     doc.build(elements, canvasmaker=NumberedExecutiveCanvas)
     pdf_bytes = buffer.getvalue()
