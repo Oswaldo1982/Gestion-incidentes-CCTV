@@ -191,22 +191,22 @@
                     }}</span>
                 <span
                     class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                    SLA < 4.0h </span>
+                    SLA &le; <span class="ml-0.5" x-text="(kpis.mttr_sla_target || {{ stats.kpis.mttr_sla_target or 36.0 }}) + 'h'">{{ stats.kpis.mttr_sla_target or 36.0 }}h</span> </span>
             </div>
             <!-- Barra de referencia MTTR -->
             <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
                 <div class="h-full rounded-full transition-all duration-500"
-                    :class="(kpis.mttr_hours <= 0) ? 'bg-slate-300' : ((kpis.mttr_hours <= 4.0) ? 'bg-emerald-500' : ((kpis.mttr_hours <= 8.0) ? 'bg-amber-500' : 'bg-rose-500'))"
-                    :style="'width: ' + ((kpis.mttr_hours <= 0) ? '0%' : ((kpis.mttr_hours <= 4.0) ? '100%' : ((kpis.mttr_hours <= 8.0) ? '65%' : '40%')))"
-                    style="width: {% if stats.kpis.mttr_hours <= 0 %}0%{% elif stats.kpis.mttr_hours <= 4.0 %}100%{% elif stats.kpis.mttr_hours <= 8.0 %}65%{% else %}40%{% endif %}">
+                    :class="(kpis.mttr_hours <= 0) ? 'bg-slate-300' : ((kpis.mttr_hours <= (kpis.mttr_sla_target || 36.0)) ? 'bg-emerald-500' : ((kpis.mttr_hours <= (kpis.mttr_sla_target || 36.0) * 1.2) ? 'bg-amber-500' : 'bg-rose-500'))"
+                    :style="'width: ' + ((kpis.mttr_hours <= 0) ? '0%' : ((kpis.mttr_hours <= (kpis.mttr_sla_target || 36.0)) ? '100%' : ((kpis.mttr_hours <= (kpis.mttr_sla_target || 36.0) * 1.2) ? '65%' : '40%')))"
+                    style="width: {% if stats.kpis.mttr_hours <= 0 %}0%{% elif stats.kpis.mttr_hours <= (stats.kpis.mttr_sla_target or 36.0) %}100%{% elif stats.kpis.mttr_hours <= (stats.kpis.mttr_sla_target or 36.0) * 1.2 %}65%{% else %}40%{% endif %}">
                 </div>
             </div>
             <div class="mt-2.5 flex items-center justify-between text-[11px] text-slate-500">
                 <span>Resolución técnica media</span>
                 <span class="font-bold"
-                    :class="(kpis.mttr_hours <= 0) ? 'text-slate-500' : ((kpis.mttr_hours <= 4.0) ? 'text-emerald-700' : ((kpis.mttr_hours <= 8.0) ? 'text-amber-700' : 'text-rose-700'))"
-                    x-text="(kpis.mttr_hours <= 0) ? 'Sin fallas cerradas' : ((kpis.mttr_hours <= 4.0) ? 'En Cumplimiento' : ((kpis.mttr_hours <= 8.0) ? 'Alerta SLA' : 'Fuera de Meta SLA'))">
-                    {% if stats.kpis.mttr_hours <= 0 %}Sin fallas cerradas{% elif stats.kpis.mttr_hours <= 4.0 %}En Cumplimiento{% elif stats.kpis.mttr_hours <= 8.0 %}Alerta SLA{% else %}Fuera de Meta SLA{% endif %} </span>
+                    :class="(kpis.mttr_hours <= 0) ? 'text-slate-500' : ((kpis.mttr_hours <= (kpis.mttr_sla_target || 36.0)) ? 'text-emerald-700' : ((kpis.mttr_hours <= (kpis.mttr_sla_target || 36.0) * 1.2) ? 'text-amber-700' : 'text-rose-700'))"
+                    x-text="(kpis.mttr_hours <= 0) ? 'Sin fallas cerradas' : ((kpis.mttr_hours <= (kpis.mttr_sla_target || 36.0)) ? 'En Cumplimiento' : ((kpis.mttr_hours <= (kpis.mttr_sla_target || 36.0) * 1.2) ? 'Alerta SLA' : 'Fuera de Meta SLA'))">
+                    {% if stats.kpis.mttr_hours <= 0 %}Sin fallas cerradas{% elif stats.kpis.mttr_hours <= (stats.kpis.mttr_sla_target or 36.0) %}En Cumplimiento{% elif stats.kpis.mttr_hours <= (stats.kpis.mttr_sla_target or 36.0) * 1.2 %}Alerta SLA{% else %}Fuera de Meta SLA{% endif %} </span>
             </div>
         </div>
 

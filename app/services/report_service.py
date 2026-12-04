@@ -358,11 +358,13 @@ def get_reports_statistics(
     validation_rate = round(min(100.0, (total_validated / total_resolved * 100)), 1) if total_resolved > 0 else 100.0
     proactivity_ratio = round((len(maintenances) / total_events * 100), 1) if total_events > 0 else 0.0
 
-    # 9. MTTR (Tiempo Medio de Reparación en horas)
+    # 9. MTTR (Tiempo Medio de Reparación en horas) y meta SLA dinámica (36h / 48h / 56h)
     closed_with_time = [i for i in incidents if i.closed_at and i.created_at and i.closed_at >= i.created_at]
     if closed_with_time:
         durations = [(i.closed_at - i.created_at).total_seconds() / 3600.0 for i in closed_with_time if i.closed_at and i.created_at]
         mttr_hours = round(sum(durations) / len(durations), 1)
+        sla_targets = [float(i.sla_target_hours) for i in closed_with_time]
+        mttr_sla_target = round(sum(sla_targets) / len(sla_targets), 1) if sla_targets else 36.0
     else:
         site_closed = db.query(Incident).filter(
             site_filter_inc,
@@ -371,6 +373,8 @@ def get_reports_statistics(
         ).all()
         durations = [(i.closed_at - i.created_at).total_seconds() / 3600.0 for i in site_closed if i.closed_at and i.created_at and i.closed_at >= i.created_at]
         mttr_hours = round(sum(durations) / len(durations), 1) if durations else 0.0
+        sla_targets = [float(i.sla_target_hours) for i in site_closed if i.closed_at and i.created_at and i.closed_at >= i.created_at]
+        mttr_sla_target = round(sum(sla_targets) / len(sla_targets), 1) if sla_targets else 36.0
 
     mttr_formatted = f"{mttr_hours} hrs"
 
@@ -512,6 +516,7 @@ def get_reports_statistics(
             # KPIs Rediseño Gráfico Solicitados
             "mttr_hours": mttr_hours,
             "mttr_formatted": mttr_formatted,
+            "mttr_sla_target": mttr_sla_target,
             "critical_sites_count": critical_sites_count,
             "total_monitored_points": total_monitored_points,
             "operatives_count": dev_status_counts["Operativos"],
@@ -1920,7 +1925,7 @@ def generate_cctv_executive_pdf_report(
                 card_body
             ),
             Paragraph(
-                f"El tiempo medio de reparación se sitúa en <b>{mttr_val}</b>, superando el estándar contractual óptimo (&lt; 4.0 hrs). "
+                f"El tiempo medio de reparación se sitúa en <b>{mttr_val}</b> frente a la meta SLA contractual promedio (&lt;= {kpis.get('mttr_sla_target', 36.0)} hrs). "
                 f"La tasa de resolución dentro de la ventana de SLA alcanza el <b>{sla_compliance_pct}%</b> ({inc_on_time} de {inc_closed} tickets).",
                 card_body
             ),
