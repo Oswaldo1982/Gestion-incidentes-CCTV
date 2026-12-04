@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 
 from typing import List, Dict, Any, Optional, cast
 from fastapi import FastAPI, Depends, Request, Form, UploadFile, File, Query, status, HTTPException, WebSocket
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Response, FileResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import or_, and_, func, case, select
@@ -545,6 +545,12 @@ def health_check():
         "status": "healthy",
         "service": "cctv-incidentes"
     }
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    """Sirve el favicon oficial de SIGMA CCTV."""
+    return FileResponse("static/favicon.ico", media_type="image/x-icon")
 
 # Montar archivos estáticos para servir fotos y evidencias locales
 if os.path.abspath(settings.UPLOAD_DIR) != os.path.abspath(os.path.join("static", "uploads")):
