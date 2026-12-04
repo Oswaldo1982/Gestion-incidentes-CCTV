@@ -500,6 +500,27 @@ async def lifespan(app: FastAPI):
         except Exception as e_sig:
             db.rollback()
             print(f"[!] Error al inicializar firmas digitales: {e_sig}")
+
+        # Restaurar puntos completos en tickets de corte de fibra óptica previamente truncados "(+N sitios)"
+        try:
+            truncated_fiber = db.query(Incident).filter(
+                Incident.fault_type == "Corte de fibra Optica",
+                Incident.location_detail.like("%(+%sitios)%")
+            ).all()
+            marker = "Puntos de cámara fuera de servicio por corte de fibra óptica"
+            for inc_f in truncated_fiber:
+                desc_f = inc_f.description or ""
+                if marker in desc_f:
+                    part = desc_f.split(marker, 1)[1]
+                    if "):" in part:
+                        pts_full = part.split("):", 1)[1].strip().rstrip(".")
+                        if pts_full:
+                            inc_f.location_detail = pts_full
+            if truncated_fiber:
+                db.commit()
+        except Exception as e_fib:
+            db.rollback()
+            print(f"[!] Error restaurando puntos de fibra óptica: {e_fib}")
     except Exception as e:
         print(f"[!] Error durante la inicialización en lifespan: {e}")
     finally:
@@ -2773,14 +2794,10 @@ async def create_incident_web(
     image_path = await save_uploaded_photo(photo)
     parsed_device_id = int(device_id) if device_id and device_id.strip() else None
 
-    # Determinar sitio físico
+    # Determinar sitio físico (conservar todos los puntos de cámara afectados en corte de fibra)
     clean_affected_points = [p.strip() for p in affected_points if p and p.strip()]
     if fault_type == "Corte de fibra Optica" and clean_affected_points:
-        joined_pts = ", ".join(clean_affected_points)
-        if len(joined_pts) <= 145:
-            final_location = joined_pts
-        else:
-            final_location = f"{clean_affected_points[0][:100]} (+{len(clean_affected_points) - 1} sitios)"
+        final_location = ", ".join(clean_affected_points)
     else:
         final_location = custom_location.strip() if (location_detail == "Otro" and custom_location and custom_location.strip()) else location_detail.strip()
         if not final_location:
@@ -2838,8 +2855,6 @@ async def create_incident_web(
     title = f"Mantenimiento Correctivo - {fault_type} - {final_location}{dev_suffix}"
     if len(title) > 250:
         title = title[:247] + "..."
-    if len(final_location) > 250:
-        final_location = final_location[:247] + "..."
 
     final_description = description.strip()
     if fault_type == "Corte de fibra Optica" and clean_affected_points:

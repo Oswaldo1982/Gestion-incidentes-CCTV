@@ -35,7 +35,7 @@ class Incident(Base):
 
     ticket_number: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, index=True)
     fault_type: Mapped[Optional[str]] = mapped_column(String(50), default="Falla Menor", nullable=True)  # Falla Crítica, Falla Menor, Inactivo, Cambio
-    location_detail: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)                    # Estación de Policía, Carabineros, Punto de Cámara 01, etc.
+    location_detail: Mapped[Optional[str]] = mapped_column(Text, nullable=True)                    # Estación de Policía, Carabineros, Punto de Cámara 01, etc.
     root_cause: Mapped[Optional[str]] = mapped_column(Text, nullable=True)                               # Diagnóstico causa raíz
     solution: Mapped[Optional[str]] = mapped_column(Text, nullable=True)                                 # Solución técnica aplicada
     closing_image_path: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)                # Evidencia fotográfica de solución

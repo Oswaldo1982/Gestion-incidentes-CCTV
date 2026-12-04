@@ -61,7 +61,7 @@ def ensure_database_schema(target_engine):
             with target_engine.connect() as conn:
                 alter_queries = [
                     "ALTER TABLE incidents ALTER COLUMN title TYPE VARCHAR(255);",
-                    "ALTER TABLE incidents ALTER COLUMN location_detail TYPE VARCHAR(255);",
+                    "ALTER TABLE incidents ALTER COLUMN location_detail TYPE TEXT;",
                     "ALTER TABLE incidents ALTER COLUMN status TYPE VARCHAR(100);",
                     "ALTER TABLE incidents ALTER COLUMN priority TYPE VARCHAR(50);",
                     "ALTER TABLE maintenances ALTER COLUMN status TYPE VARCHAR(100);",
