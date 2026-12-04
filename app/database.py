@@ -67,7 +67,9 @@ def ensure_database_schema(target_engine):
                     "ALTER TABLE maintenances ALTER COLUMN status TYPE VARCHAR(100);",
                     "ALTER TABLE maintenances ALTER COLUMN priority TYPE VARCHAR(50);",
                     "ALTER TABLE maintenances ALTER COLUMN type TYPE VARCHAR(50);",
-                    "ALTER TABLE devices ALTER COLUMN status TYPE VARCHAR(50);"
+                    "ALTER TABLE devices ALTER COLUMN status TYPE VARCHAR(50);",
+                    "ALTER TABLE users ADD COLUMN IF NOT EXISTS active_session_id VARCHAR(64);",
+                    "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMP;"
                 ]
                 for q in alter_queries:
                     try:
@@ -93,6 +95,10 @@ def ensure_database_schema(target_engine):
                     conn.execute(text("ALTER TABLE users ADD COLUMN document_id VARCHAR"))
                 if "assigned_site" not in columns:
                     conn.execute(text("ALTER TABLE users ADD COLUMN assigned_site VARCHAR"))
+                if "active_session_id" not in columns:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN active_session_id VARCHAR"))
+                if "last_activity_at" not in columns:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN last_activity_at DATETIME"))
                 if "must_change_password" not in columns:
                     conn.execute(text("ALTER TABLE users ADD COLUMN must_change_password BOOLEAN DEFAULT 0"))
                 if "temp_expires_at" not in columns:

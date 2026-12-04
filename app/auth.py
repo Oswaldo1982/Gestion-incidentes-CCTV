@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models.user import User
+from app.utils.timezone import get_local_now
 
 ALGORITHM = "HS256"
 SECRET_KEY = settings.SECRET_KEY
@@ -148,6 +149,15 @@ def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Esta cuenta está desactivada."
         )
+    if user.username != "admin_demo" and user.active_session_id:
+        token_sid = payload.get("sid")
+        if token_sid != user.active_session_id:
+            raise credentials_exception
+        if user.last_activity_at and (get_local_now() - user.last_activity_at) > datetime.timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES):
+            user.active_session_id = None
+            user.last_activity_at = None
+            db.commit()
+            raise credentials_exception
     return user
 
 
@@ -168,6 +178,15 @@ def get_current_user_optional(
             (User.email == sub.lower()) | (User.username == sub)
         ).first()
         if user and user.is_active:
+            if user.username != "admin_demo" and user.active_session_id:
+                token_sid = payload.get("sid")
+                if token_sid != user.active_session_id:
+                    return None
+                if user.last_activity_at and (get_local_now() - user.last_activity_at) > datetime.timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES):
+                    user.active_session_id = None
+                    user.last_activity_at = None
+                    db.commit()
+                    return None
             return user
     except Exception:
         return None

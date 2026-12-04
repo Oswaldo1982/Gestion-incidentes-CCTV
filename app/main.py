@@ -587,8 +587,12 @@ async def add_no_cache_headers_for_html(request: Request, call_next):
                 from jose import jwt as _jwt
                 payload = _jwt.decode(raw_token, settings.SECRET_KEY, algorithms=["HS256"])
                 sub = payload.get("sub")
+                sid = payload.get("sid")
                 if sub:
-                    refreshed_token = create_access_token(data={"sub": sub})
+                    token_data = {"sub": sub}
+                    if sid:
+                        token_data["sid"] = sid
+                    refreshed_token = create_access_token(data=token_data)
                     response.set_cookie(
                         key="access_token",
                         value=f"Bearer {refreshed_token}",
@@ -596,6 +600,19 @@ async def add_no_cache_headers_for_html(request: Request, call_next):
                         httponly=True,
                         samesite="lax"
                     )
+                    if sid and sub != "admin_demo":
+                        try:
+                            from app.database import SessionLocal as _SessionLocal
+                            _db = _SessionLocal()
+                            try:
+                                _u = _db.query(User).filter((User.username == sub) | (User.email == sub.lower())).first()
+                                if _u and _u.active_session_id == sid:
+                                    _u.last_activity_at = get_local_now()
+                                    _db.commit()
+                            finally:
+                                _db.close()
+                        except Exception:
+                            pass
             except Exception:
                 pass
 
@@ -894,8 +911,38 @@ def login_post(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED
             )
 
-    # Generar token JWT
-    access_token = create_access_token(data={"sub": user.username})
+    # Control de sesión única concurrente: impedir acceso simultáneo desde otro dispositivo/navegador
+    if user.username != "admin_demo" and user.active_session_id and user.last_activity_at:
+        now_loc = get_local_now()
+        if (now_loc - user.last_activity_at) < datetime.timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES):
+            same_browser_session = False
+            existing_cookie = request.cookies.get("access_token")
+            if existing_cookie:
+                raw_tok = existing_cookie[7:] if existing_cookie.startswith("Bearer ") else existing_cookie
+                try:
+                    from jose import jwt as _jwt
+                    tok_payload = _jwt.decode(raw_tok, settings.SECRET_KEY, algorithms=["HS256"])
+                    if tok_payload.get("sub") in (user.username, user.email) and tok_payload.get("sid") == user.active_session_id:
+                        same_browser_session = True
+                except Exception:
+                    pass
+            if not same_browser_session:
+                create_audit_log(
+                    db,
+                    user_id=user.id,
+                    username=user.username,
+                    action="WEB_LOGIN_FAILED_CONCURRENT_SESSION",
+                    details={"reason": "Sesión activa existente en otro dispositivo", "site_id": clean_site_id}
+                )
+                return redirect_login_error("Este usuario ya tiene una sesión activa en otro dispositivo o navegador. Cierre sesión primero o espere 20 minutos de inactividad.")
+
+    # Generar token JWT con identificador único de sesión activa
+    import uuid as _uuid
+    new_session_id = _uuid.uuid4().hex
+    user.active_session_id = new_session_id
+    user.last_activity_at = get_local_now()
+    db.commit()
+    access_token = create_access_token(data={"sub": user.username, "sid": new_session_id})
 
     create_audit_log(
         db,
@@ -1334,6 +1381,24 @@ def logout(
     db: Session = Depends(get_db)
 ):
     """Cierra la sesión. Si la sesión era de Demo, borra y restablece todos los datos volátiles en memoria."""
+    # Liberar bloqueo de sesión única activa en BD
+    cookie_token = request.cookies.get("access_token")
+    if cookie_token:
+        raw_token = cookie_token[7:] if cookie_token.startswith("Bearer ") else cookie_token
+        try:
+            from jose import jwt as _jwt
+            payload = _jwt.decode(raw_token, settings.SECRET_KEY, algorithms=["HS256"])
+            sub = payload.get("sub")
+            sid = payload.get("sid")
+            if sub and sub != "admin_demo":
+                u = db.query(User).filter((User.username == sub) | (User.email == sub.lower())).first()
+                if u and (not u.active_session_id or u.active_session_id == sid):
+                    u.active_session_id = None
+                    u.last_activity_at = None
+                    db.commit()
+        except Exception:
+            pass
+
     # Si DEMO_MODE está activo a nivel de servidor, se restablece el sandbox en memoria
     if settings.DEMO_MODE:
         try:
