@@ -360,6 +360,7 @@ def get_reports_statistics(
 
     # 9. MTTR (Tiempo Medio de Reparación en horas) y meta SLA dinámica (36h / 48h / 56h)
     closed_with_time = [i for i in incidents if i.closed_at and i.created_at and i.closed_at >= i.created_at]
+    site_closed = []
     if closed_with_time:
         durations = [(i.closed_at - i.created_at).total_seconds() / 3600.0 for i in closed_with_time if i.closed_at and i.created_at]
         mttr_hours = round(sum(durations) / len(durations), 1)
@@ -377,6 +378,19 @@ def get_reports_statistics(
         mttr_sla_target = round(sum(sla_targets) / len(sla_targets), 1) if sla_targets else 36.0
 
     mttr_formatted = f"{mttr_hours} hrs"
+
+    def _avg_mttr_for(fault_name: str, pool: list) -> Optional[float]:
+        vals = [
+            (i.closed_at - i.created_at).total_seconds() / 3600.0
+            for i in pool
+            if i.closed_at and i.created_at and i.closed_at >= i.created_at and (i.fault_type or "") == fault_name
+        ]
+        return round(sum(vals) / len(vals), 1) if vals else None
+
+    mttr_pool = closed_with_time if closed_with_time else site_closed
+    mttr_sin_traslado = _avg_mttr_for("Incidente sin traslado de equipos", mttr_pool)
+    mttr_con_traslado = _avg_mttr_for("Incidente con traslado de equipos", mttr_pool)
+    mttr_fibra = _avg_mttr_for("Corte de fibra Optica", mttr_pool)
 
     # 10. Consulta y clasificación del estado de Puntos de Monitoreo (Dispositivos)
     site_filter_dev = get_site_filter_conditions(Device, current_site)
@@ -517,6 +531,9 @@ def get_reports_statistics(
             "mttr_hours": mttr_hours,
             "mttr_formatted": mttr_formatted,
             "mttr_sla_target": mttr_sla_target,
+            "mttr_sin_traslado": mttr_sin_traslado,
+            "mttr_con_traslado": mttr_con_traslado,
+            "mttr_fibra": mttr_fibra,
             "critical_sites_count": critical_sites_count,
             "total_monitored_points": total_monitored_points,
             "operatives_count": dev_status_counts["Operativos"],

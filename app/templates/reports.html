@@ -208,6 +208,21 @@
                     x-text="(kpis.mttr_hours <= 0) ? 'Sin fallas cerradas' : ((kpis.mttr_hours <= (kpis.mttr_sla_target || 36.0)) ? 'En Cumplimiento' : ((kpis.mttr_hours <= (kpis.mttr_sla_target || 36.0) * 1.2) ? 'Alerta SLA' : 'Fuera de Meta SLA'))">
                     {% if stats.kpis.mttr_hours <= 0 %}Sin fallas cerradas{% elif stats.kpis.mttr_hours <= (stats.kpis.mttr_sla_target or 36.0) %}En Cumplimiento{% elif stats.kpis.mttr_hours <= (stats.kpis.mttr_sla_target or 36.0) * 1.2 %}Alerta SLA{% else %}Fuera de Meta SLA{% endif %} </span>
             </div>
+            <!-- Desglose de los 3 SLA Correctivos -->
+            <div class="mt-2.5 pt-2 border-t border-slate-100 space-y-1 text-[10px]">
+                <div class="flex items-center justify-between text-slate-600">
+                    <span>Sin traslado de equipos</span>
+                    <span class="font-bold text-blue-700" x-text="(kpis.mttr_sin_traslado !== null && kpis.mttr_sin_traslado !== undefined ? kpis.mttr_sin_traslado + 'h / ' : '') + '≤ 36h'">{% if stats.kpis.mttr_sin_traslado is not none %}{{ stats.kpis.mttr_sin_traslado }}h / {% endif %}&le; 36h</span>
+                </div>
+                <div class="flex items-center justify-between text-slate-600">
+                    <span>Con traslado de equipos</span>
+                    <span class="font-bold text-amber-700" x-text="(kpis.mttr_con_traslado !== null && kpis.mttr_con_traslado !== undefined ? kpis.mttr_con_traslado + 'h / ' : '') + '≤ 56h'">{% if stats.kpis.mttr_con_traslado is not none %}{{ stats.kpis.mttr_con_traslado }}h / {% endif %}&le; 56h</span>
+                </div>
+                <div class="flex items-center justify-between text-slate-600">
+                    <span>Rompimiento de fibra óptica</span>
+                    <span class="font-bold text-indigo-700" x-text="(kpis.mttr_fibra !== null && kpis.mttr_fibra !== undefined ? kpis.mttr_fibra + 'h / ' : '') + '≤ 48h'">{% if stats.kpis.mttr_fibra is not none %}{{ stats.kpis.mttr_fibra }}h / {% endif %}&le; 48h</span>
+                </div>
+            </div>
         </div>
 
         <!-- KPI 3: Ratio Preventivo vs. Correctivo (%) -->
