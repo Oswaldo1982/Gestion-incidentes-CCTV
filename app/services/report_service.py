@@ -1566,8 +1566,8 @@ def generate_cctv_executive_pdf_report(
     inc_active = total_inc - inc_closed
     inc_in_prog = sum(1 for i in incidents if i.status == "En Proceso")
 
-    inc_on_time = sum(1 for i in incidents if "Cumplido a Tiempo" in i.sla_info.get("label", ""))
-    inc_overdue = sum(1 for i in incidents if "Fuera de Meta" in i.sla_info.get("label", "") or "Plazo Vencido" in i.sla_info.get("label", ""))
+    inc_on_time = sum(1 for i in incidents if i.sla_info.get("status") == "closed_on_time")
+    inc_overdue = sum(1 for i in incidents if i.sla_info.get("status") in ("closed_late", "active_overdue"))
     sla_compliance_pct = round((inc_on_time / inc_closed * 100), 1) if inc_closed > 0 else 0.0
 
     # Distribución real por los 3 tipos de mantenimiento correctivo
