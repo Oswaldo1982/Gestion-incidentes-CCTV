@@ -1889,6 +1889,31 @@ def generate_cctv_executive_pdf_report(
     # 1. CUADRO DE MANDO EJECUTIVO (4 TARJETAS CLAVE)
     elements.append(Paragraph("1. CUADRO DE MANDO EJECUTIVO (DIAGNÓSTICO EN TIEMPO REAL)", section_h))
 
+    if avail_pct >= 95.0:
+        avail_color = "#059669"
+        avail_sub = "Óptimo (Meta &gt; 95%)"
+    elif avail_pct >= 85.0:
+        avail_color = "#D97706"
+        avail_sub = "Alerta (Meta &gt; 95%)"
+    else:
+        avail_color = "#DC2626"
+        avail_sub = "Crítico (Meta &gt; 95%)"
+
+    mttr_num = float(kpis.get("mttr_hours", 0.0) or 0.0)
+    mttr_target = float(kpis.get("mttr_sla_target", 36.0) or 36.0)
+    if mttr_num <= 0:
+        mttr_color = "#64748B"
+        mttr_sub = "Sin cierres (SLA 36h/48h/56h)"
+    elif mttr_num <= mttr_target:
+        mttr_color = "#059669"
+        mttr_sub = "En Cumplimiento (SLA 36h/48h/56h)"
+    elif mttr_num <= mttr_target * 1.2:
+        mttr_color = "#D97706"
+        mttr_sub = "Alerta (SLA 36h/48h/56h)"
+    else:
+        mttr_color = "#DC2626"
+        mttr_sub = "Fuera de Meta (SLA 36h/48h/56h)"
+
     kpi_cards = [
         [
             Paragraph("DISPONIBILIDAD GLOBAL", c_kpi_lbl),
@@ -1897,15 +1922,15 @@ def generate_cctv_executive_pdf_report(
             Paragraph("CUMPLIMIENTO SLAs", c_kpi_lbl)
         ],
         [
-            Paragraph(f"<font color='#DC2626'>{avail_pct}%</font>", c_kpi_val),
+            Paragraph(f"<font color='{avail_color}'>{avail_pct}%</font>", c_kpi_val),
             Paragraph(f"<font color='#0D9488'>{operatives_count} / {total_devices}</font>", c_kpi_val),
-            Paragraph(f"<font color='#D97706'>{mttr_val}</font>", c_kpi_val),
+            Paragraph(f"<font color='{mttr_color}'>{mttr_val}</font>", c_kpi_val),
             Paragraph(f"<font color='#2563EB'>{sla_compliance_pct}%</font>", c_kpi_val)
         ],
         [
-            Paragraph(f"Crítico (Meta &gt; 95%)", c_kpi_sub),
+            Paragraph(avail_sub, c_kpi_sub),
             Paragraph(f"CCTV: {active_cameras}/{total_cameras} activas ({critical_points} fallas)", c_kpi_sub),
-            Paragraph(f"Fuera de Meta (SLA &lt; 4h)", c_kpi_sub),
+            Paragraph(mttr_sub, c_kpi_sub),
             Paragraph(f"{inc_on_time} a tiempo | {inc_overdue} extra tiempo", c_kpi_sub)
         ]
     ]
