@@ -328,6 +328,12 @@ def get_current_site(request: Request, db: Optional[Session] = None) -> Dict[str
     sites = get_available_sites(db=db, active_only=False)
     default_site = next((s for s in sites if s["id"] == "san-agustin"), AVAILABLE_SITES[0])
     site = next((s for s in sites if s["id"] == site_id), default_site)
+    if site.get("id") == "sitio-prueba" and db is not None:
+        try:
+            from app.services.demo_reset_service import ensure_demo_24h_cycle
+            ensure_demo_24h_cycle(db)
+        except Exception:
+            pass
     return site
 
 
@@ -521,6 +527,13 @@ async def lifespan(app: FastAPI):
         except Exception as e_fib:
             db.rollback()
             print(f"[!] Error restaurando puntos de fibra óptica: {e_fib}")
+
+        try:
+            from app.services.demo_reset_service import ensure_demo_24h_cycle
+            ensure_demo_24h_cycle(db, force_check=True)
+        except Exception as e_demo:
+            db.rollback()
+            print(f"[!] Error verificando ciclo Demo 24h: {e_demo}")
     except Exception as e:
         print(f"[!] Error durante la inicialización en lifespan: {e}")
     finally:
@@ -1239,6 +1252,12 @@ def demo_quick_login(
     clean_site_id = "sitio-prueba"
     demo_site_full = "Sitio de Prueba (Entorno Demo)"
 
+    try:
+        from app.services.demo_reset_service import ensure_demo_24h_cycle
+        ensure_demo_24h_cycle(db, force_check=True)
+    except Exception:
+        db.rollback()
+
     demo_profiles = {
         "admin": {
             "username": "admin_demo",
@@ -1392,15 +1411,6 @@ def logout(
                     db.commit()
         except Exception:
             pass
-
-    # Si DEMO_MODE está activo a nivel de servidor, se restablece el sandbox en memoria
-    if settings.DEMO_MODE:
-        try:
-            from app.seeder_demo import seed_demo_data
-            seed_demo_data(db)
-            print("[*] [Modo Demo] Sesión de memoria restablecida.")
-        except Exception as e:
-            print(f"[!] Error al limpiar datos de demo al salir: {e}")
 
     response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
     response.delete_cookie(key="access_token")

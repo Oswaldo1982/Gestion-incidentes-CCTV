@@ -149,7 +149,7 @@ def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Esta cuenta está desactivada."
         )
-    if user.username != "admin_demo" and user.active_session_id:
+    if user.username not in {"admin_demo", "validador_demo", "supervisor_demo", "mantenimiento_demo"} and user.active_session_id:
         token_sid = payload.get("sid")
         if token_sid != user.active_session_id:
             raise credentials_exception
@@ -178,7 +178,7 @@ def get_current_user_optional(
             (User.email == sub.lower()) | (User.username == sub)
         ).first()
         if user and user.is_active:
-            if user.username != "admin_demo" and user.active_session_id:
+            if user.username not in {"admin_demo", "validador_demo", "supervisor_demo", "mantenimiento_demo"} and user.active_session_id:
                 token_sid = payload.get("sid")
                 if token_sid != user.active_session_id:
                     return None
