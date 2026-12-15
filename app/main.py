@@ -850,7 +850,7 @@ def login_post(
                 action="WEB_LOGIN_FAILED_ROLE_MISMATCH",
                 details={"attempted_role": role_type, "actual_role": user.role, "site_id": clean_site_id}
             )
-            return redirect_login_error("Las credenciales ingresadas son incorrectas.")
+            return redirect_login_error(f"El perfil seleccionado no coincide con el rol asignado ({user.role}). Seleccione '{user.role}' en Perfil de Acceso.")
 
     # 3. VALIDACIÓN OBLIGATORIA DE COINCIDENCIA DE SEDE TERRITORIAL
     selected_site_obj = next((s for s in AVAILABLE_SITES if s["id"] == clean_site_id), None)
@@ -2163,7 +2163,8 @@ def create_user_web(
 ):
     """Crea una nueva cuenta de usuario institucional con credenciales temporales generadas automáticamente (24h vigencia) o contraseña manual única."""
     if not current_user:
-        return RedirectResponse(url="/select-site", status_code=status.HTTP_302_FOUND)
+        err = urllib.parse.quote("Su sesión expiró por inactividad (20 minutos). Por favor ingrese nuevamente para crear usuarios.")
+        return RedirectResponse(url=f"/login?error={err}", status_code=status.HTTP_302_FOUND)
 
     if current_user.must_change_password:
         return RedirectResponse(url="/change-credentials", status_code=status.HTTP_302_FOUND)
