@@ -1,6 +1,9 @@
+import json
 import smtplib
 import socket
 import logging
+import urllib.error
+import urllib.request
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Dict, Any, Optional
@@ -115,7 +118,63 @@ def send_temporary_password_email(
     sender_addr = settings.SMTP_FROM or settings.SMTP_USER or "notificaciones@cctv-seguridad.gov.co"
     sender_display = f"{settings.SMTP_FROM_NAME} <{sender_addr}>"
 
-    # Si hay servidor SMTP configurado, intentar envío real a través de la red
+    # Prioridad 1: API HTTPS de Resend (puerto 443, compatible con Railway y entornos nube)
+    if settings.RESEND_API_KEY:
+        resend_sender = settings.RESEND_FROM or "onboarding@resend.dev"
+        resend_from_header = f"{settings.SMTP_FROM_NAME} <{resend_sender}>" if "<" not in resend_sender else resend_sender
+        payload = json.dumps({
+            "from": resend_from_header,
+            "to": [to_email],
+            "subject": subject,
+            "html": html_body,
+            "text": text_body,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=payload,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {settings.RESEND_API_KEY.strip()}",
+                "Content-Type": "application/json",
+                "User-Agent": "SIGMA-CCTV/1.0",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                resp.read()
+            logger.info(f"Correo enviado exitosamente vía Resend HTTPS API a {to_email}")
+            return {
+                "success": True,
+                "sent_via_smtp": False,
+                "sent_via_resend": True,
+                "message": f"Contraseña temporal enviada exitosamente a '{to_email}'.",
+                "temp_password": temp_password,
+            }
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", errors="ignore")
+            try:
+                err_detail = json.loads(err_body).get("message", err_body)
+            except Exception:
+                err_detail = err_body or str(e)
+            err_msg = f"Error de Resend ({e.code}): {err_detail}"
+            logger.error(f"Error enviando vía Resend a {to_email}: {err_msg}")
+            return {
+                "success": False,
+                "sent_via_smtp": False,
+                "error": err_msg,
+                "temp_password": temp_password,
+            }
+        except Exception as e:
+            err_msg = f"Error de conexión con Resend ({type(e).__name__}): {str(e)}"
+            logger.error(f"Error enviando vía Resend a {to_email}: {err_msg}")
+            return {
+                "success": False,
+                "sent_via_smtp": False,
+                "error": err_msg,
+                "temp_password": temp_password,
+            }
+
+    # Prioridad 2: Si hay servidor SMTP configurado, intentar envío real a través de la red
     if settings.SMTP_HOST:
         clean_password = settings.SMTP_PASSWORD.replace(" ", "").strip() if settings.SMTP_PASSWORD else None
         

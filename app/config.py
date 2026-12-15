@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     SMTP_FROM_NAME: str = "Sistema CCTV Institucional"
     SMTP_USE_TLS: bool = True
 
+    # Configuración API HTTPS (Resend) para entornos nube donde SMTP está bloqueado
+    RESEND_API_KEY: Optional[str] = None
+    RESEND_FROM: Optional[str] = None
+
     @property
     def effective_database_url(self) -> str:
         """
