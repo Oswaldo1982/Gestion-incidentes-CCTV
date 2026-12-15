@@ -1224,8 +1224,12 @@ def change_credentials_post(
         details={"old_email": old_email, "new_email": target_email}
     )
 
-    # Generar nuevo token JWT con el correo como identificador
-    access_token = create_access_token(data={"sub": target_email})
+    # Generar nuevo token JWT preservando/renovando el identificador de sesión única
+    new_sid = current_user.active_session_id or uuid.uuid4().hex
+    current_user.active_session_id = new_sid
+    current_user.last_activity_at = get_local_now()
+    db.commit()
+    access_token = create_access_token(data={"sub": target_email, "sid": new_sid})
 
     response = RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
     response.set_cookie(
@@ -2278,6 +2282,8 @@ def create_user_web(
         target_user_to_reuse.is_active = True
         target_user_to_reuse.must_change_password = must_change
         target_user_to_reuse.temp_expires_at = temp_expires
+        target_user_to_reuse.active_session_id = None
+        target_user_to_reuse.last_activity_at = None
         new_user = target_user_to_reuse
         db.commit()
         db.refresh(new_user)
@@ -2540,6 +2546,8 @@ def delete_user_web(
     target_user.is_deleted = True
     target_user.is_active = False
     target_user.deleted_at = now
+    target_user.active_session_id = None
+    target_user.last_activity_at = None
 
     # 4. Modificar el email, username y placa con sufijo de eliminación para liberar
     #    las restricciones de unicidad (unique constraints) en la base de datos, permitiendo
