@@ -1,4 +1,5 @@
 import smtplib
+import socket
 import logging
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -139,11 +140,31 @@ def send_temporary_password_email(
             msg.attach(part_text)
             msg.attach(part_html)
 
+            def _connect_smtp_ipv4(host: str, target_port: int, use_ssl: bool) -> smtplib.SMTP:
+                ipv4_addr = host
+                try:
+                    infos = socket.getaddrinfo(host, target_port, socket.AF_INET, socket.SOCK_STREAM)
+                    if infos:
+                        ipv4_addr = infos[0][4][0]
+                except Exception:
+                    pass
+                if use_ssl:
+                    srv = smtplib.SMTP_SSL(timeout=7)
+                else:
+                    srv = smtplib.SMTP(timeout=7)
+                srv._host = host
+                srv.connect(ipv4_addr, target_port)
+                return srv
+
             port = settings.SMTP_PORT
-            if port == 465:
-                server = smtplib.SMTP_SSL(settings.SMTP_HOST, port, timeout=15)
-            else:
-                server = smtplib.SMTP(settings.SMTP_HOST, port, timeout=15)
+            try:
+                server = _connect_smtp_ipv4(settings.SMTP_HOST, port, port == 465)
+            except OSError:
+                if port != 465:
+                    port = 465
+                    server = _connect_smtp_ipv4(settings.SMTP_HOST, port, True)
+                else:
+                    raise
 
             server.ehlo()
             if settings.SMTP_USE_TLS and port != 465:
