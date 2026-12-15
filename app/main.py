@@ -1054,6 +1054,18 @@ def forgot_password_post(
         site_name=user.assigned_site
     )
 
+    if not email_result.get("success"):
+        email_err = email_result.get("error") or "No se pudo despachar el correo electrónico de recuperación."
+        if is_ajax:
+            return JSONResponse(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                content={"success": False, "error": email_err}
+            )
+        return RedirectResponse(
+            url=f"/?error={urllib.parse.quote_plus(email_err)}",
+            status_code=status.HTTP_303_SEE_OTHER
+        )
+
     success_msg = f"Se ha enviado una contraseña temporal a su correo '{clean_email}' (vigencia 24 horas). Ingrese con esta clave para configurar su contraseña definitiva."
 
     if is_ajax:
