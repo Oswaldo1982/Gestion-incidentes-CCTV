@@ -141,18 +141,15 @@ def send_temporary_password_email(
             msg.attach(part_html)
 
             def _connect_smtp_ipv4(host: str, target_port: int, use_ssl: bool) -> smtplib.SMTP:
-                ipv4_addr = host
+                ipv4_addr: str = host
                 try:
                     infos = socket.getaddrinfo(host, target_port, socket.AF_INET, socket.SOCK_STREAM)
                     if infos:
-                        ipv4_addr = infos[0][4][0]
+                        ipv4_addr = str(infos[0][4][0])
                 except Exception:
                     pass
-                if use_ssl:
-                    srv = smtplib.SMTP_SSL(timeout=7)
-                else:
-                    srv = smtplib.SMTP(timeout=7)
-                srv._host = host
+                srv: smtplib.SMTP = smtplib.SMTP_SSL(timeout=7) if use_ssl else smtplib.SMTP(timeout=7)
+                setattr(srv, "_host", host)
                 srv.connect(ipv4_addr, target_port)
                 return srv
 
