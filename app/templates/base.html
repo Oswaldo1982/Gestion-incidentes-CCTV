@@ -672,7 +672,9 @@
     let pendingSync = false;
     let isUnloading = false;
     let wasHidden = false;
-    let lastKnownVersion = -1;
+    let lastSyncedVersion = -1;
+    let latestServerVersion = -1;
+    let lastServerId = null;
 
     function closeRealtimeConnections() {
         if (reconnectTimer) {
@@ -857,6 +859,13 @@
                 } catch (e) {}
             }
 
+            const newScheduleJsonEl = parsedDoc.getElementById('schedule-tickets-data');
+            if (newScheduleJsonEl) {
+                try {
+                    window.__SCHEDULE_TICKETS_DATA__ = JSON.parse(newScheduleJsonEl.textContent || '{}');
+                } catch (e) {}
+            }
+
             // 4. Actualizar dinámicamente el contenedor principal sin recargar la página
             const newRootEl = newMainEl.querySelector('[x-data]');
             if (currentRootEl && newRootEl) {
@@ -865,8 +874,12 @@
                 mainEl.innerHTML = newMainEl.innerHTML;
             }
 
+            if (latestServerVersion !== -1) {
+                lastSyncedVersion = latestServerVersion;
+            }
+
             // Actualizar scripts de datos de gráficos en Dashboard si existen
-            ['chart-operatividad-data', 'chart-puntos-data', 'site-devices-data', 'reports-chart-data'].forEach(id => {
+            ['chart-operatividad-data', 'chart-puntos-data', 'site-devices-data', 'reports-chart-data', 'schedule-tickets-data'].forEach(id => {
                 const oldScript = document.getElementById(id);
                 const freshScript = parsedDoc.getElementById(id);
                 if (oldScript && freshScript) {
@@ -889,6 +902,9 @@
                             }
                             if (window.__SITE_DEVICES__ && updatedData.allDevices !== undefined) {
                                 updatedData.allDevices = window.__SITE_DEVICES__;
+                            }
+                            if (window.__SCHEDULE_TICKETS_DATA__ && updatedData.ticketsMap !== undefined) {
+                                updatedData.ticketsMap = window.__SCHEDULE_TICKETS_DATA__;
                             }
                             if (window.__REPORTS_DATA__ && updatedData.reportsData !== undefined) {
                                 updatedData.reportsData = window.__REPORTS_DATA__;
@@ -968,14 +984,37 @@
         }, delayMs);
     }
 
+    function applyServerVersion(serverId, version, isInitialConnect = false) {
+        let serverRestarted = false;
+        if (serverId) {
+            if (lastServerId !== null && serverId !== lastServerId) {
+                serverRestarted = true;
+                lastSyncedVersion = -1;
+            }
+            lastServerId = serverId;
+        }
+        if (typeof version !== 'number') {
+            if (!isInitialConnect) scheduleRealtimeSync(140);
+            return;
+        }
+        latestServerVersion = version;
+        if (lastSyncedVersion === -1) {
+            if (serverRestarted) {
+                scheduleRealtimeSync(100);
+            } else {
+                lastSyncedVersion = version;
+            }
+        } else if (version !== lastSyncedVersion) {
+            scheduleRealtimeSync(120);
+        }
+    }
+
     function handleIncomingEvent(rawData) {
         try {
             const msg = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
             if (msg && typeof msg.version === 'number') {
-                if (lastKnownVersion !== -1 && msg.version <= lastKnownVersion) {
-                    return;
-                }
-                lastKnownVersion = msg.version;
+                applyServerVersion(msg.server_id || null, msg.version, false);
+                return;
             }
         } catch (e) {}
         scheduleRealtimeSync(140);
@@ -990,7 +1029,7 @@
                 try {
                     const data = JSON.parse(event.data);
                     if (data.event === 'connected') {
-                        lastKnownVersion = data.version ?? -1;
+                        applyServerVersion(data.server_id || null, data.version, true);
                         return;
                     }
                     handleIncomingEvent(data);
@@ -1015,12 +1054,7 @@
                 eventSource.addEventListener('connected', function(e) {
                     try {
                         const data = JSON.parse(e.data);
-                        if (typeof data.version === 'number') {
-                            if (lastKnownVersion !== -1 && data.version > lastKnownVersion) {
-                                scheduleRealtimeSync(100);
-                            }
-                            lastKnownVersion = data.version;
-                        }
+                        applyServerVersion(data.server_id || null, data.version, true);
                     } catch (err) {}
                 });
                 eventSource.addEventListener('update', function(e) {
@@ -1098,17 +1132,12 @@
             if (!resp.ok) return;
             const data = await resp.json();
             if (typeof data.version === 'number') {
-                if (lastKnownVersion !== -1 && data.version > lastKnownVersion) {
-                    lastKnownVersion = data.version;
-                    scheduleRealtimeSync(100);
-                } else if (lastKnownVersion === -1) {
-                    lastKnownVersion = data.version;
-                }
+                applyServerVersion(data.server_id || null, data.version, true);
             }
         } catch (e) {}
     }
 
-    setInterval(checkRealtimeVersion, 10000);
+    setInterval(checkRealtimeVersion, 3500);
 
     window.addEventListener('focus', function() {
         if (!isUnloading && !document.hidden) {

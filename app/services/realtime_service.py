@@ -2,6 +2,7 @@ import asyncio
 import datetime
 import json
 import logging
+import uuid
 from typing import Any, Dict, Optional, Set
 from fastapi import Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
@@ -21,6 +22,7 @@ class RealtimeManager:
         self._websockets: Set[WebSocket] = set()
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._version: int = 0
+        self._server_id: str = uuid.uuid4().hex[:8]
 
     def bind_loop(self, loop: Optional[asyncio.AbstractEventLoop] = None) -> None:
         """Asocia el bucle de eventos principal de asyncio para soporte thread-safe."""
@@ -33,6 +35,10 @@ class RealtimeManager:
     def version(self) -> int:
         return self._version
 
+    @property
+    def server_id(self) -> str:
+        return self._server_id
+
     def notify(self, event_type: str = "data_updated", payload: Optional[Dict[str, Any]] = None) -> None:
         """
         Emite un evento de actualización a todos los clientes conectados (SSE y WebSocket)
@@ -44,6 +50,7 @@ class RealtimeManager:
             return
 
         message: Dict[str, Any] = {
+            "server_id": self._server_id,
             "version": self._version,
             "event": event_type,
             "timestamp": datetime.datetime.now().isoformat(),
@@ -89,7 +96,7 @@ class RealtimeManager:
         self._sse_queues.add(q)
 
         try:
-            init_data = json.dumps({"event": "connected", "version": self._version})
+            init_data = json.dumps({"event": "connected", "server_id": self._server_id, "version": self._version})
             yield f"retry: 2000\nevent: connected\ndata: {init_data}\n\n"
 
             while True:
@@ -126,11 +133,11 @@ class RealtimeManager:
         await websocket.accept()
         self._websockets.add(websocket)
         try:
-            await websocket.send_json({"event": "connected", "version": self._version})
+            await websocket.send_json({"event": "connected", "server_id": self._server_id, "version": self._version})
             while True:
                 data = await websocket.receive_text()
                 if data == "ping":
-                    await websocket.send_json({"event": "pong", "version": self._version})
+                    await websocket.send_json({"event": "pong", "server_id": self._server_id, "version": self._version})
         except WebSocketDisconnect:
             pass
         except Exception:

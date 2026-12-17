@@ -432,11 +432,15 @@
 </div>
 
 <!-- Script Componente Alpine.js para interactividad instantánea -->
+<script type="application/json" id="schedule-tickets-data">{{ tickets_by_date_json|safe }}</script>
 <script>
+const scheduleTicketsEl = document.getElementById('schedule-tickets-data');
+window.__SCHEDULE_TICKETS_DATA__ = scheduleTicketsEl ? JSON.parse(scheduleTicketsEl.textContent || '{}') : {};
+
 function scheduleComponent() {
-    const rawData = {{ tickets_by_date_json|safe }};
+    const rawData = window.__SCHEDULE_TICKETS_DATA__ || {};
     return {
-        ticketsMap: rawData || {},
+        ticketsMap: rawData,
         modalOpen: false,
         selectedDateStr: '',
         selectedDateFormatted: '',

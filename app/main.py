@@ -650,7 +650,7 @@ async def realtime_sse_endpoint(request: Request):
 async def realtime_version_endpoint():
     """Retorna la versión actual de mutaciones para respaldo ligero de sincronización."""
     return JSONResponse(
-        content={"version": realtime_manager.version},
+        content={"server_id": realtime_manager.server_id, "version": realtime_manager.version},
         headers={"Cache-Control": "no-cache, no-store, must-revalidate, max-age=0"}
     )
 
