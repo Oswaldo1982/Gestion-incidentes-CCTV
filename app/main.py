@@ -3469,7 +3469,7 @@ def maintenance_view(
 async def create_maintenance_web(
     request: Request,
     type: str = Form("Preventivo"),
-    maintenance_type: str = Form("Preventivo Mensual"),
+    maintenance_type: str = Form("Preventivo Trimestral"),
     priority: str = Form("Media"),
     location_detail: str = Form(...),
     custom_location: Optional[str] = Form(None),
@@ -3540,7 +3540,7 @@ async def create_maintenance_web(
 
     # Generación automática de título de Mantenimiento
     dev_suffix = f" [{device_obj.name}]" if device_obj else ""
-    title = f"Mantenimiento {type} - {maintenance_type} - {final_location}{dev_suffix}"
+    title = f"Mantenimiento Preventivo Trimestral - {final_location}{dev_suffix}"
 
     new_maint = Maintenance(
         type=type,

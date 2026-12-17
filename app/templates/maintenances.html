@@ -604,7 +604,7 @@
 
                                     {% if u_role in ['admin', 'administrador', 'empresa de mantenimiento', 'mantenimiento', 'operario'] %}
                                     <!-- Botón Finalizar y Remitir ACTIVO -->
-                                    <button @click="openCompleteModal({{ maint.id }}, '{{ maint.code }}', '{{ maint.title|replace('\'', '\\\'') }}')"
+                                    <button @click="openCompleteModal({{ maint.id }}, '{{ maint.code }}', 'Mantenimiento Preventivo Trimestral - {{ (maint.location_detail or 'Punto de Cámara')|replace('\'', '\\\'') }}')"
                                             class="w-full px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow-sm transition flex items-center justify-center gap-1">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                                         <span>Finalizar y Remitir</span>
