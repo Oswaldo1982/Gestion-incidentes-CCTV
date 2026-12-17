@@ -1740,9 +1740,9 @@ def dashboard(
         "novedades": [p["fallas"] + p["mantenimiento"] for p in top_points]
     }
 
-    # 8. Actividad reciente
-    recent_incidents = db.query(Incident).filter(site_inc_cond).order_by(Incident.created_at.desc()).limit(4).all()
-    recent_maintenances = db.query(Maintenance).filter(site_maint_cond).order_by(Maintenance.scheduled_date.asc()).limit(4).all()
+    # 8. Actividad reciente (últimos 4 tickets creados en cada módulo)
+    recent_incidents = db.query(Incident).filter(site_inc_cond).order_by(Incident.created_at.desc(), Incident.id.desc()).limit(4).all()
+    recent_maintenances = db.query(Maintenance).filter(site_maint_cond).order_by(Maintenance.created_at.desc(), Maintenance.id.desc()).limit(4).all()
 
     metrics = {
         "total_devices": total_devices,
