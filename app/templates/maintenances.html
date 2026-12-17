@@ -251,16 +251,6 @@
                 <option value="Cancelado">✕ Cancelado</option>
             </select>
 
-            <!-- Frecuencia / Ciclo -->
-            <select x-model="selectedFrequency" @change="onFilterChange()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="all">Todas las Frecuencias</option>
-                <option value="Inspección Rutinaria">Inspección Rutinaria</option>
-                <option value="Preventivo Mensual">Preventivo Mensual</option>
-                <option value="Preventivo Trimestral">Preventivo Trimestral</option>
-                <option value="Preventivo Semestral">Preventivo Semestral</option>
-                <option value="Preventivo Anual Integral">Preventivo Anual Integral</option>
-            </select>
-
             <!-- Punto de Cámara -->
             <select x-model="selectedPoint" @change="onFilterChange()" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="all">📍 Todos los Puntos de Cámara</option>
@@ -291,7 +281,7 @@
 
             <!-- Botón Limpiar Filtros -->
             <button type="button" 
-                x-show="searchQuery || selectedStatus !== 'all' || selectedFrequency !== 'all' || selectedPoint !== 'all' || selectedDate"
+                x-show="searchQuery || selectedStatus !== 'all' || selectedPoint !== 'all' || selectedDate"
                 @click="clearFilters()"
                 class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border border-slate-300 shadow-2xs">
                 <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -301,7 +291,7 @@
     </div>
 
     <!-- Indicador de Cantidad de Mantenimientos Filtrados (debajo de la barra de filtros) -->
-    <div x-show="searchQuery || selectedStatus !== 'all' || selectedFrequency !== 'all' || selectedPoint !== 'all' || selectedDate"
+    <div x-show="searchQuery || selectedStatus !== 'all' || selectedPoint !== 'all' || selectedDate"
          x-cloak
          class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-blue-50/80 border border-blue-200 rounded-xl text-xs">
         <div class="flex items-center gap-2">
@@ -323,11 +313,6 @@
             <template x-if="selectedStatus !== 'all'">
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-blue-300 text-blue-900 font-bold text-[11px] shadow-2xs">
                     <span>Estado:</span> <span x-text="selectedStatus"></span>
-                </span>
-            </template>
-            <template x-if="selectedFrequency !== 'all'">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-blue-300 text-blue-900 font-bold text-[11px] shadow-2xs">
-                    <span>Frecuencia:</span> <span x-text="selectedFrequency"></span>
                 </span>
             </template>
             <template x-if="selectedPoint !== 'all'">
@@ -1813,7 +1798,6 @@ function maintenancesComponent() {
         searchQuery: new URLSearchParams(window.location.search).get('search') || '',
         selectedDate: '',
         selectedStatus: '{{ initial_status or "all" }}',
-        selectedFrequency: 'all',
         selectedPoint: 'all',
         minScheduledDate: '{{ min_scheduled_date or "" }}' || getLocalTodayStartIso(),
         scheduledDateError: '',
@@ -2016,7 +2000,6 @@ function maintenancesComponent() {
             this.searchQuery = '';
             this.selectedDate = '';
             this.selectedStatus = 'all';
-            this.selectedFrequency = 'all';
             this.selectedPoint = 'all';
             this.currentPage = 1;
             this.applyFiltersAndPagination();
@@ -2081,14 +2064,7 @@ function maintenancesComponent() {
                 }
             }
 
-            // 2. Frecuencia / Tipo
-            if (this.selectedFrequency && this.selectedFrequency !== 'all') {
-                const selFreq = norm(this.selectedFrequency);
-                const normType = norm(type);
-                if (normType !== selFreq && !normType.includes(selFreq) && !selFreq.includes(normType)) return false;
-            }
-
-            // 3. Punto de Cámara
+            // 2. Punto de Cámara
             if (this.selectedPoint && this.selectedPoint !== 'all') {
                 const normPt = norm(point);
                 const normSelPt = norm(this.selectedPoint);
