@@ -452,36 +452,32 @@ def get_reports_statistics(
     system_health_status = "OPTIMO" if critical_sites_count == 0 else "ATENCION"
     system_status_label = "CIRCUITO OPERATIVO Y DISPONIBLE" if critical_sites_count == 0 else "CIRCUITO EN ATENCIÓN TÉCNICA CONTROLADA"
 
-    # 11. Top 5 Puntos Críticos y Desglose Apilado por Subtipos de Fallas
+    # 11. Top 5 Puntos Críticos y Desglose Apilado por Tipo de Intervención Real
+    def _extract_points(raw_loc: Optional[str], fallback_name: Optional[str]) -> List[str]:
+        text = (raw_loc or fallback_name or "General").strip()
+        parts = [p.strip() for p in text.split(",") if p.strip()]
+        return parts if parts else ["General"]
+
     location_faults: Dict[str, Dict[str, int]] = {}
     for inc in incidents:
-        loc = (inc.location_detail or (inc.device.name if inc.device else "General")).strip()
-        if loc not in location_faults:
-            location_faults[loc] = {"hardware": 0, "network": 0, "power": 0, "preventive": 0}
-        ft = inc.fault_type or "Falla Menor"
-        if ft == "Falla Crítica":
-            location_faults[loc]["hardware"] += 1     # Daño Físico / Hardware Cámara
-        elif ft == "Inactivo":
-            location_faults[loc]["network"] += 1      # Enlace de Red / Conectividad IP
-        elif ft == "Falla Menor":
-            location_faults[loc]["power"] += 1        # Fuente de Poder / Suministro Eléctrico
+        ft_norm = (inc.fault_type or "").strip().lower()
+        if "fibra" in ft_norm or ft_norm in ("falla crítica", "falla critica"):
+            bucket = "corte_fibra"
+        elif "con traslado" in ft_norm or ft_norm == "inactivo":
+            bucket = "con_traslado"
         else:
-            location_faults[loc]["preventive"] += 1   # Sustitución / Calibración en Sitio
+            bucket = "sin_traslado"
+
+        for loc in _extract_points(inc.location_detail, inc.device.name if inc.device else None):
+            if loc not in location_faults:
+                location_faults[loc] = {"corte_fibra": 0, "con_traslado": 0, "sin_traslado": 0, "preventive": 0}
+            location_faults[loc][bucket] += 1
 
     for maint in maintenances:
-        loc = (maint.location_detail or (maint.device.name if maint.device else "General")).strip()
-        if loc not in location_faults:
-            location_faults[loc] = {"hardware": 0, "network": 0, "power": 0, "preventive": 0}
-        location_faults[loc]["preventive"] += 1
-
-    if not location_faults:
-        location_faults = {
-            "Estación de Policía": {"hardware": 2, "network": 1, "power": 1, "preventive": 3},
-            "Terminal de Transportes": {"hardware": 1, "network": 2, "power": 1, "preventive": 2},
-            "Carabineros": {"hardware": 1, "network": 1, "power": 1, "preventive": 2},
-            "Cuatro Vientos": {"hardware": 0, "network": 1, "power": 1, "preventive": 1},
-            "Parque Principal": {"hardware": 0, "network": 0, "power": 1, "preventive": 2}
-        }
+        for loc in _extract_points(maint.location_detail, maint.device.name if maint.device else None):
+            if loc not in location_faults:
+                location_faults[loc] = {"corte_fibra": 0, "con_traslado": 0, "sin_traslado": 0, "preventive": 0}
+            location_faults[loc]["preventive"] += 1
 
     sorted_locations = sorted(
         location_faults.items(),
@@ -490,9 +486,9 @@ def get_reports_statistics(
     )[:5]
 
     top_site_labels = [kv[0] for kv in sorted_locations]
-    top_site_hardware = [kv[1]["hardware"] for kv in sorted_locations]
-    top_site_network = [kv[1]["network"] for kv in sorted_locations]
-    top_site_power = [kv[1]["power"] for kv in sorted_locations]
+    top_site_corte_fibra = [kv[1]["corte_fibra"] for kv in sorted_locations]
+    top_site_con_traslado = [kv[1]["con_traslado"] for kv in sorted_locations]
+    top_site_sin_traslado = [kv[1]["sin_traslado"] for kv in sorted_locations]
     top_site_preventive = [kv[1]["preventive"] for kv in sorted_locations]
 
     return {
@@ -561,10 +557,10 @@ def get_reports_statistics(
             "top_critical_sites": {
                 "labels": top_site_labels,
                 "categories": [
-                    {"label": "Daño Físico / Hardware Cámara", "data": top_site_hardware, "color": "#EF4444"},
-                    {"label": "Enlace de Red / Conectividad IP", "data": top_site_network, "color": "#F59E0B"},
-                    {"label": "Fuente de Poder / Eléctrico", "data": top_site_power, "color": "#3B82F6"},
-                    {"label": "Mantenimiento / Calibración", "data": top_site_preventive, "color": "#10B981"}
+                    {"label": "Corte de Fibra Óptica", "data": top_site_corte_fibra, "color": "#EF4444"},
+                    {"label": "Incidente con Traslado", "data": top_site_con_traslado, "color": "#F59E0B"},
+                    {"label": "Incidente sin Traslado", "data": top_site_sin_traslado, "color": "#3B82F6"},
+                    {"label": "Mantenimiento Preventivo", "data": top_site_preventive, "color": "#10B981"}
                 ]
             },
             "distribution": {

@@ -434,20 +434,20 @@
                 </p>
             </div>
 
-            <!-- Leyenda de Subtipos de Fallas Apiladas -->
+            <!-- Leyenda de Subtipos de Intervenciones Apiladas -->
             <div
                 class="flex flex-wrap items-center gap-3 text-xs bg-slate-50 p-2 rounded-xl border border-slate-200/80">
                 <span class="flex items-center gap-1.5 font-bold text-rose-700">
-                    <span class="w-3 h-3 rounded bg-rose-500"></span> Daño Físico / Hardware
+                    <span class="w-3 h-3 rounded bg-rose-500"></span> Corte de Fibra Óptica
                 </span>
                 <span class="flex items-center gap-1.5 font-bold text-amber-700">
-                    <span class="w-3 h-3 rounded bg-amber-500"></span> Enlace de Red / IP
+                    <span class="w-3 h-3 rounded bg-amber-500"></span> Incidente con Traslado
                 </span>
                 <span class="flex items-center gap-1.5 font-bold text-blue-700">
-                    <span class="w-3 h-3 rounded bg-blue-500"></span> Fuente de Poder / Eléctrico
+                    <span class="w-3 h-3 rounded bg-blue-500"></span> Incidente sin Traslado
                 </span>
                 <span class="flex items-center gap-1.5 font-bold text-emerald-700">
-                    <span class="w-3 h-3 rounded bg-emerald-500"></span> Mantenimiento / Calibración
+                    <span class="w-3 h-3 rounded bg-emerald-500"></span> Mantenimiento Preventivo
                 </span>
             </div>
         </div>
@@ -720,12 +720,12 @@
             }
 
             const critData = chartsData.top_critical_sites || {
-                labels: ['Estación de Policía', 'Terminal de Transportes', 'Carabineros', 'Cuatro Vientos', 'Parque Principal'],
+                labels: [],
                 categories: [
-                    { label: 'Daño Físico / Hardware Cámara', data: [3, 1, 1, 0, 0], color: '#EF4444' },
-                    { label: 'Enlace de Red / Conectividad IP', data: [2, 2, 1, 1, 0], color: '#F59E0B' },
-                    { label: 'Fuente de Poder / Eléctrico', data: [2, 1, 1, 1, 1], color: '#3B82F6' },
-                    { label: 'Mantenimiento / Calibración', data: [4, 2, 3, 2, 2], color: '#10B981' }
+                    { label: 'Corte de Fibra Óptica', data: [], color: '#EF4444' },
+                    { label: 'Incidente con Traslado', data: [], color: '#F59E0B' },
+                    { label: 'Incidente sin Traslado', data: [], color: '#3B82F6' },
+                    { label: 'Mantenimiento Preventivo', data: [], color: '#10B981' }
                 ]
             };
 
