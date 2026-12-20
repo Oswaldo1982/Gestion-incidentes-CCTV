@@ -1638,12 +1638,63 @@ def dashboard(
         func.coalesce(Device.sede, current_site["full_name"])
     ).all()
 
+    # Mapear fecha del ticket más reciente y novedades multi-punto (ej. corte de fibra) por punto de cámara
+    latest_ticket_by_point = {}
+    open_multipoint_falla_points = set()
+
+    def _register_point_ticket(raw_loc, created_at_val, ticket_id_val, is_open_multipoint_falla=False):
+        if not raw_loc:
+            return
+        ts_val = created_at_val.timestamp() if created_at_val else 0.0
+        for part in str(raw_loc).split(","):
+            norm_pt = part.strip().lower()
+            if not norm_pt:
+                continue
+            prev = latest_ticket_by_point.get(norm_pt)
+            if prev is None or (ts_val, ticket_id_val) > prev:
+                latest_ticket_by_point[norm_pt] = (ts_val, ticket_id_val)
+            if is_open_multipoint_falla:
+                open_multipoint_falla_points.add(norm_pt)
+
+    inc_point_rows = db.query(
+        Incident.id,
+        Incident.created_at,
+        Incident.location_detail,
+        Incident.status,
+        Incident.fault_type,
+        Incident.device_id
+    ).filter(site_inc_cond).all()
+
+    for inc_row in inc_point_rows:
+        is_open_inc = inc_row.status in ("Abierto", "En Proceso", "Rechazado")
+        is_multipoint_or_no_dev = (
+            is_open_inc and (
+                inc_row.device_id is None
+                or (inc_row.location_detail and "," in inc_row.location_detail)
+                or (inc_row.fault_type == "Corte de fibra Optica")
+            )
+        )
+        _register_point_ticket(inc_row.location_detail, inc_row.created_at, inc_row.id or 0, is_multipoint_or_no_dev)
+
+    maint_point_rows = db.query(
+        Maintenance.id,
+        Maintenance.created_at,
+        Maintenance.location_detail
+    ).filter(site_maint_cond).all()
+
+    for maint_row in maint_point_rows:
+        _register_point_ticket(maint_row.location_detail, maint_row.created_at, maint_row.id or 0, False)
+
     monitoring_points = []
     for r in point_rows:
         t = r.total or 0
         f = r.fallas or 0
         m = r.mantenimiento or 0
         inact = r.inactivos or 0
+        norm_name = (r.loc_name or "").strip().lower()
+        if norm_name in open_multipoint_falla_points and f == 0:
+            f = min(max(0, t - inact), max(1, r.cameras or 1))
+            m = min(m, max(0, t - inact - f))
         o = max(0, t - f - m - inact)
         pct = round((o / t * 100), 1) if t > 0 else 100.0
 
@@ -1660,6 +1711,7 @@ def dashboard(
             badge_class = "bg-emerald-50 text-emerald-700 border-emerald-200"
             dot_class = "bg-emerald-500"
 
+        ts_info = latest_ticket_by_point.get(norm_name)
         monitoring_points.append({
             "name": r.loc_name,
             "total": t,
@@ -1672,10 +1724,15 @@ def dashboard(
             "status": st_label,
             "badge_class": badge_class,
             "dot_class": dot_class,
-            "address": r.address
+            "address": r.address,
+            "has_ticket": 1 if ts_info else 0,
+            "latest_ticket_ts": ts_info[0] if ts_info else 0.0,
+            "latest_ticket_id": ts_info[1] if ts_info else 0,
         })
 
-    monitoring_points.sort(key=lambda p: (p["fallas"] * -10 - p["mantenimiento"] * 2, -p["total"], p["name"]))
+    monitoring_points.sort(
+        key=lambda p: (-p["has_ticket"], -p["latest_ticket_ts"], -p["latest_ticket_id"], -p["fallas"], -p["mantenimiento"], -p["total"], p["name"])
+    )
 
     # 6. Alertas de Atención Inmediata (Top prioritarias limitadas)
     executive_alerts = []
