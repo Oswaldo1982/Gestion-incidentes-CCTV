@@ -1641,8 +1641,10 @@ def dashboard(
     # Mapear fecha del ticket más reciente y novedades multi-punto (ej. corte de fibra) por punto de cámara
     latest_ticket_by_point = {}
     open_multipoint_falla_points = set()
+    corrective_points = set()
+    preventive_points = set()
 
-    def _register_point_ticket(raw_loc, created_at_val, ticket_id_val, is_open_multipoint_falla=False):
+    def _register_point_ticket(raw_loc, created_at_val, ticket_id_val, is_open_multipoint_falla=False, kind=None):
         if not raw_loc:
             return
         ts_val = created_at_val.timestamp() if created_at_val else 0.0
@@ -1655,6 +1657,10 @@ def dashboard(
                 latest_ticket_by_point[norm_pt] = (ts_val, ticket_id_val)
             if is_open_multipoint_falla:
                 open_multipoint_falla_points.add(norm_pt)
+            if kind == "corrective":
+                corrective_points.add(norm_pt)
+            elif kind == "preventive":
+                preventive_points.add(norm_pt)
 
     inc_point_rows = db.query(
         Incident.id,
@@ -1674,7 +1680,7 @@ def dashboard(
                 or (inc_row.fault_type == "Corte de fibra Optica")
             )
         )
-        _register_point_ticket(inc_row.location_detail, inc_row.created_at, inc_row.id or 0, is_multipoint_or_no_dev)
+        _register_point_ticket(inc_row.location_detail, inc_row.created_at, inc_row.id or 0, is_multipoint_or_no_dev, kind="corrective")
 
     maint_point_rows = db.query(
         Maintenance.id,
@@ -1683,7 +1689,7 @@ def dashboard(
     ).filter(site_maint_cond).all()
 
     for maint_row in maint_point_rows:
-        _register_point_ticket(maint_row.location_detail, maint_row.created_at, maint_row.id or 0, False)
+        _register_point_ticket(maint_row.location_detail, maint_row.created_at, maint_row.id or 0, False, kind="preventive")
 
     monitoring_points = []
     for r in point_rows:
@@ -1712,6 +1718,9 @@ def dashboard(
             dot_class = "bg-emerald-500"
 
         ts_info = latest_ticket_by_point.get(norm_name)
+        has_corr = norm_name in corrective_points
+        has_prev = norm_name in preventive_points
+        ticket_category = "both" if (has_corr and has_prev) else ("corrective" if has_corr else ("preventive" if has_prev else "none"))
         monitoring_points.append({
             "name": r.loc_name,
             "total": t,
@@ -1726,6 +1735,9 @@ def dashboard(
             "dot_class": dot_class,
             "address": r.address,
             "has_ticket": 1 if ts_info else 0,
+            "has_corrective": has_corr,
+            "has_preventive": has_prev,
+            "ticket_category": ticket_category,
             "latest_ticket_ts": ts_info[0] if ts_info else 0.0,
             "latest_ticket_id": ts_info[1] if ts_info else 0,
         })
@@ -1733,6 +1745,7 @@ def dashboard(
     monitoring_points.sort(
         key=lambda p: (-p["has_ticket"], -p["latest_ticket_ts"], -p["latest_ticket_id"], -p["fallas"], -p["mantenimiento"], -p["total"], p["name"])
     )
+    ticket_monitoring_points = [p for p in monitoring_points if p["has_ticket"]]
 
     # 6. Alertas de Atención Inmediata (Top prioritarias limitadas)
     executive_alerts = []
@@ -1852,6 +1865,7 @@ def dashboard(
             "metrics": metrics,
             "system_health": system_health,
             "monitoring_points": monitoring_points,
+            "ticket_monitoring_points": ticket_monitoring_points,
             "executive_alerts": executive_alerts,
             "chart_operatividad_json": json.dumps(chart_operatividad),
             "chart_puntos_json": json.dumps(chart_puntos),
