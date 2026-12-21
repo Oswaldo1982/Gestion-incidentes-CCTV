@@ -458,7 +458,7 @@ def get_reports_statistics(
         parts = [p.strip() for p in text.split(",") if p.strip()]
         return parts if parts else ["General"]
 
-    location_faults: Dict[str, Dict[str, int]] = {}
+    location_faults: Dict[str, Dict[str, Any]] = {}
     for inc in incidents:
         ft_norm = (inc.fault_type or "").strip().lower()
         if "fibra" in ft_norm or ft_norm in ("falla crítica", "falla critica"):
@@ -468,20 +468,34 @@ def get_reports_statistics(
         else:
             bucket = "sin_traslado"
 
+        ts_val = inc.created_at.timestamp() if getattr(inc, "created_at", None) else 0.0
+        id_val = inc.id or 0
         for loc in _extract_points(inc.location_detail, inc.device.name if inc.device else None):
             if loc not in location_faults:
-                location_faults[loc] = {"corte_fibra": 0, "con_traslado": 0, "sin_traslado": 0, "preventive": 0}
+                location_faults[loc] = {"corte_fibra": 0, "con_traslado": 0, "sin_traslado": 0, "preventive": 0, "last_ts": 0.0, "last_id": 0}
             location_faults[loc][bucket] += 1
+            if (ts_val, id_val) > (location_faults[loc]["last_ts"], location_faults[loc]["last_id"]):
+                location_faults[loc]["last_ts"] = ts_val
+                location_faults[loc]["last_id"] = id_val
 
     for maint in maintenances:
+        ts_val = maint.created_at.timestamp() if getattr(maint, "created_at", None) else 0.0
+        id_val = maint.id or 0
         for loc in _extract_points(maint.location_detail, maint.device.name if maint.device else None):
             if loc not in location_faults:
-                location_faults[loc] = {"corte_fibra": 0, "con_traslado": 0, "sin_traslado": 0, "preventive": 0}
+                location_faults[loc] = {"corte_fibra": 0, "con_traslado": 0, "sin_traslado": 0, "preventive": 0, "last_ts": 0.0, "last_id": 0}
             location_faults[loc]["preventive"] += 1
+            if (ts_val, id_val) > (location_faults[loc]["last_ts"], location_faults[loc]["last_id"]):
+                location_faults[loc]["last_ts"] = ts_val
+                location_faults[loc]["last_id"] = id_val
 
     sorted_locations = sorted(
         location_faults.items(),
-        key=lambda kv: sum(kv[1].values()),
+        key=lambda kv: (
+            kv[1]["last_ts"],
+            kv[1]["last_id"],
+            kv[1]["corte_fibra"] + kv[1]["con_traslado"] + kv[1]["sin_traslado"] + kv[1]["preventive"],
+        ),
         reverse=True
     )[:5]
 
