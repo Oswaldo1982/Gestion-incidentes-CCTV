@@ -2108,7 +2108,30 @@ def generate_cctv_executive_pdf_report(
     elements.append(t_maint_sum)
     elements.append(Spacer(1, 3))
 
-    # Desglose de alcance preventivo
+    # Desglose de alcance preventivo (solo sitios y equipos realmente intervenidos en el período)
+    maint_site_names = sorted({
+        (m.location_detail or (m.device.location_detail if m.device else "")).strip()
+        for m in maintenances
+        if (m.location_detail or (m.device.location_detail if m.device else "")).strip()
+    })
+    maint_site_norms = {s.lower() for s in maint_site_names}
+    maint_covered_devices = sum(
+        1 for d in devices
+        if (d.location_detail or "").strip().lower() in maint_site_norms
+    )
+
+    if total_maint == 0:
+        scope_desc_text = "No se registraron mantenimientos preventivos en el período seleccionado."
+        scope_sites_text = "0 sitios (Sin mant. preventivos)"
+        scope_devices_text = "0 Dispositivos"
+    else:
+        scope_desc_text = "Limpieza y Revisión (Mínimo 4 veces al año, intervalo &ge; 3 meses)"
+        if maint_site_names:
+            scope_sites_text = f"<b>{len(maint_site_names)}</b>: {', '.join(maint_site_names)}"
+        else:
+            scope_sites_text = f"<b>{total_maint}</b> orden(es) sin sitio especificado"
+        scope_devices_text = f"{maint_covered_devices} Dispositivos"
+
     maint_scope_data = [
         [
             Paragraph("Tipología de Mantenimiento", c_header_dark),
@@ -2120,12 +2143,12 @@ def generate_cctv_executive_pdf_report(
         [
             Paragraph("<b>Mantenimiento Preventivo Programado</b>", c_cell_bold),
             Paragraph(f"<b>{total_maint}</b> órdenes", c_cell),
-            Paragraph("Limpieza y Revisión (Mínimo 4 veces al año, intervalo &ge; 3 meses)", c_cell),
-            Paragraph(f"{total_points} Puntos de Red", c_cell),
-            Paragraph(f"{total_devices} Dispositivos", c_cell)
+            Paragraph(scope_desc_text, c_cell),
+            Paragraph(scope_sites_text, c_cell),
+            Paragraph(scope_devices_text, c_cell)
         ]
     ]
-    t_maint_scope = Table(maint_scope_data, colWidths=[125, 80, 195, 70, 70])
+    t_maint_scope = Table(maint_scope_data, colWidths=[120, 75, 175, 105, 65])
     t_maint_scope.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F1F5F9')),
         ('BACKGROUND', (0, 1), (-1, 1), colors.HexColor('#FFFFFF')),
