@@ -358,24 +358,16 @@ def get_reports_statistics(
     validation_rate = round(min(100.0, (total_validated / total_resolved * 100)), 1) if total_resolved > 0 else 100.0
     proactivity_ratio = round((len(maintenances) / total_events * 100), 1) if total_events > 0 else 0.0
 
-    # 9. MTTR (Tiempo Medio de Reparación en horas) y meta SLA dinámica (36h / 48h / 56h)
+    # 9. MTTR (Tiempo Medio de Reparación en horas) y meta SLA dinámica (36h / 48h / 56h) — estricto al rango auditado
     closed_with_time = [i for i in incidents if i.closed_at and i.created_at and i.closed_at >= i.created_at]
-    site_closed = []
     if closed_with_time:
         durations = [(i.closed_at - i.created_at).total_seconds() / 3600.0 for i in closed_with_time if i.closed_at and i.created_at]
         mttr_hours = round(sum(durations) / len(durations), 1)
         sla_targets = [float(i.sla_target_hours) for i in closed_with_time]
         mttr_sla_target = round(sum(sla_targets) / len(sla_targets), 1) if sla_targets else 36.0
     else:
-        site_closed = db.query(Incident).filter(
-            site_filter_inc,
-            Incident.closed_at.isnot(None),
-            Incident.created_at.isnot(None)
-        ).all()
-        durations = [(i.closed_at - i.created_at).total_seconds() / 3600.0 for i in site_closed if i.closed_at and i.created_at and i.closed_at >= i.created_at]
-        mttr_hours = round(sum(durations) / len(durations), 1) if durations else 0.0
-        sla_targets = [float(i.sla_target_hours) for i in site_closed if i.closed_at and i.created_at and i.closed_at >= i.created_at]
-        mttr_sla_target = round(sum(sla_targets) / len(sla_targets), 1) if sla_targets else 36.0
+        mttr_hours = 0.0
+        mttr_sla_target = 36.0
 
     mttr_formatted = f"{mttr_hours} hrs"
 
@@ -387,7 +379,7 @@ def get_reports_statistics(
         ]
         return round(sum(vals) / len(vals), 1) if vals else None
 
-    mttr_pool = closed_with_time if closed_with_time else site_closed
+    mttr_pool = closed_with_time
     mttr_sin_traslado = _avg_mttr_for("Incidente sin traslado de equipos", mttr_pool)
     mttr_con_traslado = _avg_mttr_for("Incidente con traslado de equipos", mttr_pool)
     mttr_fibra = _avg_mttr_for("Corte de fibra Optica", mttr_pool)
