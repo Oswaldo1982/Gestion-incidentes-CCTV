@@ -2559,8 +2559,12 @@ def update_admin_profile(
     )
     db.commit()
 
-    # Re-generar token JWT con el email actualizado
-    access_token = create_access_token(data={"sub": clean_email})
+    # Re-generar token JWT preservando/renovando el identificador de sesión única
+    new_sid = current_user.active_session_id or uuid.uuid4().hex
+    current_user.active_session_id = new_sid
+    current_user.last_activity_at = get_local_now()
+    db.commit()
+    access_token = create_access_token(data={"sub": clean_email, "sid": new_sid})
 
     response = RedirectResponse(url="/users?msg=Tus+datos+de+administrador+han+sido+actualizados+exitosamente.", status_code=status.HTTP_303_SEE_OTHER)
     response.set_cookie(
