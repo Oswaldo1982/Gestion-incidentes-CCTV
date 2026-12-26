@@ -930,10 +930,22 @@ def login_post(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED
             )
 
-    # Control de sesión única concurrente: impedir segundo ingreso mientras exista sesión activa
+    # Control de sesión única concurrente: impedir segundo ingreso mientras exista sesión activa en otro dispositivo
     if user.username != "admin_demo" and user.active_session_id and user.last_activity_at:
+        same_browser_session = False
+        existing_cookie = request.cookies.get("access_token")
+        if existing_cookie:
+            raw_tok = existing_cookie[7:] if existing_cookie.startswith("Bearer ") else existing_cookie
+            try:
+                from jose import jwt as _jwt
+                c_payload = _jwt.decode(raw_tok, settings.SECRET_KEY, algorithms=["HS256"])
+                if c_payload.get("sid") == user.active_session_id:
+                    same_browser_session = True
+            except Exception:
+                pass
+
         now_loc = get_local_now()
-        if (now_loc - user.last_activity_at) < datetime.timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES):
+        if not same_browser_session and (now_loc - user.last_activity_at) < datetime.timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES):
             create_audit_log(
                 db,
                 user_id=user.id,
