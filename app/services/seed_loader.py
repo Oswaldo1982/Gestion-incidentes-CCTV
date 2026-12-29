@@ -231,57 +231,25 @@ def ensure_golden_data_seeded(db: Session) -> bool:
             db.rollback()
             logger.debug(f"Aviso sembrando site_activation_state {sa.get('site_id')}: {e_sa}")
 
-    # 3.0. Liberar unicidad previa si alguna cuenta distinta de ID 12 tiene el correo de Supervisor
-    try:
-        dev_existing = db.query(User).filter(User.username == "dev_support_admin").first()
-        conflicts = db.query(User).filter(
-            (User.username == "mariaalejandrasantanilla@gmail.com") | (User.email == "mariaalejandrasantanilla@gmail.com"),
-            User.id != 12
-        ).all()
-        for c_user in conflicts:
-            if not dev_existing:
-                c_user.username = "dev_support_admin"
-                c_user.email = "dev_support_admin@internal.local"
-                c_user.role = "Admin"
-                c_user.full_name = "Desarrollador Web"
-                c_user.assigned_site = "Todas las Sedes"
-                c_user.is_active = True
-                c_user.is_deleted = False
-                c_user.must_change_password = False
-                dev_existing = c_user
-            elif dev_existing.id != c_user.id:
-                c_user.username = f"deleted_conflict_{c_user.id}"
-                c_user.email = f"deleted_conflict_{c_user.id}@internal.local"
-                c_user.is_active = False
-                c_user.is_deleted = True
-            db.commit()
-    except Exception:
-        db.rollback()
-
-    # 3. Sembrar Usuarios (San Agustín y Demo) - inserción segura por registro
+    # 3. Sembrar Usuarios base únicamente (admin principal, cuentas Demo y soporte interno)
+    allowed_seed_usernames = {
+        "admin",
+        "admin_demo",
+        "validador_demo",
+        "supervisor_demo",
+        "mantenimiento_demo",
+        "dev_support_admin",
+    }
     for u in golden_data.get("users", []):
         uname = u.get("username")
-        if not uname:
+        if not uname or uname not in allowed_seed_usernames:
             continue
         try:
             existing_u = db.query(User).filter(
                 (User.username == uname) | (User.id == u.get("id"))
             ).first()
             if existing_u:
-                # Si el usuario es Carlos Torres (ID 12), asegurar siempre rol Supervisor y sede San Agustín
-                if existing_u.id == 12 or uname == "mariaalejandrasantanilla@gmail.com":
-                    existing_u.username = "mariaalejandrasantanilla@gmail.com"
-                    existing_u.email = "mariaalejandrasantanilla@gmail.com"
-                    existing_u.full_name = "Carlos Torres"
-                    existing_u.role = "Supervisor"
-                    existing_u.assigned_site = "San Agustín (Huila)"
-                    if u.get("hashed_password"):
-                        existing_u.hashed_password = str(u.get("hashed_password"))
-                    existing_u.is_active = True
-                    existing_u.is_deleted = False
-                    existing_u.must_change_password = False
-                    db.commit()
-                elif uname == "dev_support_admin" or existing_u.id == 25:
+                if uname == "dev_support_admin" or existing_u.id == 25:
                     existing_u.username = "dev_support_admin"
                     existing_u.email = "dev_support_admin@internal.local"
                     existing_u.role = "Admin"
