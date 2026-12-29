@@ -58,6 +58,19 @@ def build_proportional_rl_image(
         return None
 
 
+def _get_demo_validator_user():
+    """Retorna un objeto de firma tipo Demo para el validador policial cuando no hay validador real asignado."""
+    from types import SimpleNamespace
+    return SimpleNamespace(
+        id="demo_val",
+        username="validador_demo",
+        full_name="Validador Policial Demo",
+        document_id="9000000002",
+        badge_number="DEMO-109845",
+        signature_path=None
+    )
+
+
 def make_signature_flowable(
     title: str,
     user: Optional[User],
@@ -1467,7 +1480,19 @@ def generate_cctv_pdf_report(
             lead_validator = db.query(User).filter(User.id == lead_vid).first()
 
         if not lead_validator:
-            lead_validator = db.query(User).filter(User.role == "Validador", User.is_active == True).first()
+            lead_validator = db.query(User).filter(
+                User.role == "Validador",
+                User.is_active == True,
+                User.is_deleted == False,
+                User.username != "validador_demo"
+            ).first()
+
+    if (
+        not lead_validator
+        or getattr(lead_validator, "username", "") == "validador_demo"
+        or "oswaldo" in (getattr(lead_validator, "full_name", "") or "").lower()
+    ):
+        lead_validator = _get_demo_validator_user()
 
     val_badge = lead_validator.badge_number if (lead_validator and lead_validator.badge_number) else "1234"
     if designated_val and lead_validator and lead_validator.id == designated_val.id:
@@ -2274,7 +2299,19 @@ def generate_cctv_executive_pdf_report(
             lead_validator = db.query(User).filter(User.id == lead_vid).first()
 
         if not lead_validator:
-            lead_validator = db.query(User).filter(User.role == "Validador", User.is_active == True).first()
+            lead_validator = db.query(User).filter(
+                User.role == "Validador",
+                User.is_active == True,
+                User.is_deleted == False,
+                User.username != "validador_demo"
+            ).first()
+
+    if (
+        not lead_validator
+        or getattr(lead_validator, "username", "") == "validador_demo"
+        or "oswaldo" in (getattr(lead_validator, "full_name", "") or "").lower()
+    ):
+        lead_validator = _get_demo_validator_user()
 
     val_badge = lead_validator.badge_number if (lead_validator and lead_validator.badge_number) else "1234"
     if designated_val and lead_validator and lead_validator.id == designated_val.id:
@@ -2436,7 +2473,18 @@ def generate_cctv_monthly_site_pdf_report(
         User.is_active == True,
         User.is_executive_signatory == True
     ).order_by(User.id.desc()).first()
-    lead_validator = designated_val or db.query(User).filter(User.role == "Validador", User.is_active == True).first()
+    lead_validator = designated_val or db.query(User).filter(
+        User.role == "Validador",
+        User.is_active == True,
+        User.is_deleted == False,
+        User.username != "validador_demo"
+    ).first()
+    if (
+        not lead_validator
+        or getattr(lead_validator, "username", "") == "validador_demo"
+        or "oswaldo" in (getattr(lead_validator, "full_name", "") or "").lower()
+    ):
+        lead_validator = _get_demo_validator_user()
     val_badge = lead_validator.badge_number if (lead_validator and lead_validator.badge_number) else "1234"
     val_meta2 = "Firmante Oficial Designado" if designated_val else "Conformidad y Visto Bueno Policial"
 
