@@ -1847,7 +1847,7 @@ def dashboard(
         "colors": ["#10B981", "#EF4444", "#3B82F6", "#94A3B8"]
     }
 
-    top_points = monitoring_points[:8]
+    top_points = [p for p in monitoring_points if p["has_ticket"]][:8]
     chart_puntos = {
         "labels": [p["name"].replace('Cam ', 'C').replace('"', '') for p in top_points],
         "operativos": [p["operativos"] for p in top_points],

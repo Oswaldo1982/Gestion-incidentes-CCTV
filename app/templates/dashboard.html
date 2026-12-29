@@ -433,9 +433,17 @@
                 </div>
 
                 <!-- Canvas del gráfico de Barras -->
+                {% if chart_puntos.labels %}
                 <div class="h-60 relative">
                     <canvas id="puntosChart"></canvas>
                 </div>
+                {% else %}
+                <div class="h-60 flex flex-col items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50/50 p-6 text-center">
+                    <span class="text-2xl mb-2">✅</span>
+                    <p class="text-sm font-bold text-emerald-900">Sin novedades ni tickets registrados</p>
+                    <p class="text-xs text-emerald-700 mt-1">Todos los puntos de vigilancia operan al 100% sin incidentes ni mantenimientos.</p>
+                </div>
+                {% endif %}
             </div>
 
             <div class="flex items-center justify-center gap-6 pt-3 border-t border-slate-100 text-xs text-slate-600 font-bold">
