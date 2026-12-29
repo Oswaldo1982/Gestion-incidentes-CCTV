@@ -71,6 +71,151 @@ def _get_demo_validator_user():
     )
 
 
+def _resolve_report_signatories(
+    db: Session,
+    current_site: Dict[str, Any],
+    requested_by: Optional[User] = None
+):
+    """
+    Resuelve los tres firmantes oficiales (Administrador, Supervisor y Validador Policial)
+    priorizando siempre usuarios reales activos de la sede (tras actualizar datos o crear usuarios)
+    y usando datos tipo Demo únicamente cuando no existan usuarios reales o en entorno Demo.
+    """
+    is_demo_site = (current_site.get("id") == "sitio-prueba")
+    site_candidates = [v for v in (current_site.get("full_name"), current_site.get("name"), "Todas las Sedes") if v]
+
+    # 1. Administrador del Sistema
+    if is_demo_site:
+        admin_user = db.query(User).filter(User.username == "admin_demo").first() or db.query(User).filter(User.role == "Admin").order_by(User.id.asc()).first()
+    else:
+        if requested_by and requested_by.role == "Admin" and requested_by.username not in ("admin_demo", "dev_support_admin"):
+            admin_user = requested_by
+        else:
+            admin_user = db.query(User).filter(
+                User.role == "Admin",
+                User.is_active == True,
+                User.is_deleted == False,
+                ~User.username.in_(["admin_demo", "dev_support_admin"])
+            ).order_by(User.id.asc()).first()
+        if not admin_user:
+            admin_user = db.query(User).filter(User.username == "admin_demo").first() or db.query(User).filter(User.role == "Admin").order_by(User.id.asc()).first()
+
+    # 2. Supervisor del Contrato
+    if is_demo_site:
+        supervisor_user = db.query(User).filter(User.username == "supervisor_demo").first() or db.query(User).filter(User.role == "Supervisor").order_by(User.id.asc()).first()
+    else:
+        supervisor_user = None
+        if requested_by and requested_by.role == "Supervisor" and requested_by.username != "supervisor_demo":
+            supervisor_user = requested_by
+        if not supervisor_user and site_candidates:
+            supervisor_user = db.query(User).filter(
+                User.role == "Supervisor",
+                User.is_active == True,
+                User.is_deleted == False,
+                User.username != "supervisor_demo",
+                User.assigned_site.in_(site_candidates)
+            ).order_by(User.id.asc()).first()
+        if not supervisor_user:
+            supervisor_user = db.query(User).filter(
+                User.role == "Supervisor",
+                User.is_active == True,
+                User.is_deleted == False,
+                User.username != "supervisor_demo"
+            ).order_by(User.id.asc()).first()
+        if not supervisor_user:
+            supervisor_user = db.query(User).filter(User.username == "supervisor_demo").first() or db.query(User).filter(User.role == "Supervisor").order_by(User.id.asc()).first()
+
+    # 3. Validador Policial
+    designated_val = None
+    lead_validator = None
+    max_validations = 0
+
+    if not is_demo_site:
+        designated_val = db.query(User).filter(
+            User.role == "Validador",
+            User.is_active == True,
+            User.is_deleted == False,
+            User.username != "validador_demo",
+            User.is_executive_signatory == True,
+            User.assigned_site.in_(site_candidates) if site_candidates else True
+        ).order_by(User.id.desc()).first()
+
+        if not designated_val:
+            designated_val = db.query(User).filter(
+                User.role == "Validador",
+                User.is_active == True,
+                User.is_deleted == False,
+                User.username != "validador_demo",
+                User.is_executive_signatory == True
+            ).order_by(User.id.desc()).first()
+
+        if designated_val:
+            lead_validator = designated_val
+            v_inc = db.query(Incident).filter(Incident.validator_id == lead_validator.id, Incident.validation_status.in_(["Conforme", "Aprobado", "Validado"])).count()
+            v_maint = db.query(Maintenance).filter(Maintenance.validator_id == lead_validator.id, Maintenance.validation_status.in_(["Conforme", "Aprobado", "Validado"])).count()
+            max_validations = v_inc + v_maint
+        else:
+            inc_val_counts = (
+                db.query(Incident.validator_id, func.count(Incident.id))
+                .filter(Incident.validator_id.isnot(None), Incident.validation_status.in_(["Conforme", "Aprobado", "Validado"]))
+                .group_by(Incident.validator_id)
+                .all()
+            )
+            maint_val_counts = (
+                db.query(Maintenance.validator_id, func.count(Maintenance.id))
+                .filter(Maintenance.validator_id.isnot(None), Maintenance.validation_status.in_(["Conforme", "Aprobado", "Validado"]))
+                .group_by(Maintenance.validator_id)
+                .all()
+            )
+            val_totals: Dict[int, int] = {}
+            for vid, count in inc_val_counts:
+                val_totals[vid] = val_totals.get(vid, 0) + count
+            for vid, count in maint_val_counts:
+                val_totals[vid] = val_totals.get(vid, 0) + count
+
+            if val_totals:
+                for vid in sorted(val_totals, key=lambda k: val_totals[k], reverse=True):
+                    cand = db.query(User).filter(
+                        User.id == vid,
+                        User.role == "Validador",
+                        User.is_active == True,
+                        User.is_deleted == False,
+                        User.username != "validador_demo"
+                    ).first()
+                    if cand:
+                        lead_validator = cand
+                        max_validations = val_totals[vid]
+                        break
+
+            if not lead_validator and site_candidates:
+                lead_validator = db.query(User).filter(
+                    User.role == "Validador",
+                    User.is_active == True,
+                    User.is_deleted == False,
+                    User.username != "validador_demo",
+                    User.assigned_site.in_(site_candidates)
+                ).order_by(User.id.asc()).first()
+
+            if not lead_validator:
+                lead_validator = db.query(User).filter(
+                    User.role == "Validador",
+                    User.is_active == True,
+                    User.is_deleted == False,
+                    User.username != "validador_demo"
+                ).order_by(User.id.asc()).first()
+
+    if not lead_validator or getattr(lead_validator, "username", "") == "validador_demo":
+        lead_validator = _get_demo_validator_user()
+
+    val_badge = lead_validator.badge_number if (lead_validator and lead_validator.badge_number) else "1234"
+    if designated_val and lead_validator and getattr(lead_validator, "id", None) == designated_val.id:
+        val_meta2 = f"Firmante Oficial Designado ({max_validations} Validaciones)" if max_validations > 0 else "Firmante Oficial Designado"
+    else:
+        val_meta2 = f"{max_validations} Validaciones Aprobadas" if max_validations > 0 else "Conformidad y Visto Bueno Policial"
+
+    return admin_user, supervisor_user, lead_validator, val_badge, val_meta2
+
+
 def make_signature_flowable(
     title: str,
     user: Optional[User],
@@ -1416,89 +1561,9 @@ def generate_cctv_pdf_report(
     # 4. CERTIFICACIÓN DIGITAL Y FIRMAS INSTITUCIONALES
     elements.append(Paragraph("4. CERTIFICACIÓN DE AUDITORÍA Y FIRMAS INSTITUCIONALES", section_h))
 
-    # 1. Administrador del Sistema
-    admin_user = db.query(User).filter(User.role == "Admin").first()
-    if not admin_user:
-        admin_user = db.query(User).filter(User.username.like("%admin%")).first()
-
-    # 2. Supervisor del Contrato
-    supervisor_user = None
-    if requested_by and requested_by.role == "Supervisor":
-        supervisor_user = requested_by
-    else:
-        site_name = current_site.get("name") or current_site.get("full_name")
-        if site_name:
-            supervisor_user = db.query(User).filter(User.role == "Supervisor", User.assigned_site == site_name).first()
-        if not supervisor_user:
-            supervisor_user = db.query(User).filter(User.role == "Supervisor").first()
-
-    # 3. Validador de la Policía Nacional para el Informe Ejecutivo:
-    # Regla A: Si un validador fue habilitado/designado explícitamente (is_executive_signatory == True), se prioriza su selección.
-    designated_val = db.query(User).filter(
-        User.role == "Validador",
-        User.is_active == True,
-        User.is_executive_signatory == True
-    ).order_by(User.id.desc()).first()
-
-    lead_validator = None
-    max_validations = 0
-
-    if designated_val:
-        lead_validator = designated_val
-        v_inc = db.query(Incident).filter(Incident.validator_id == lead_validator.id, Incident.validation_status.in_(["Conforme", "Aprobado", "Validado"])).count()
-        v_maint = db.query(Maintenance).filter(Maintenance.validator_id == lead_validator.id, Maintenance.validation_status.in_(["Conforme", "Aprobado", "Validado"])).count()
-        max_validations = v_inc + v_maint
-    else:
-        # Regla B: Si esto no ocurre, el sistema elige al validador que más veces haya validado tickets tanto de incidentes como de mantenimiento
-        inc_val_counts = (
-            db.query(Incident.validator_id, func.count(Incident.id))
-            .filter(
-                Incident.validator_id.isnot(None),
-                Incident.validation_status.in_(["Conforme", "Aprobado", "Validado"])
-            )
-            .group_by(Incident.validator_id)
-            .all()
-        )
-        maint_val_counts = (
-            db.query(Maintenance.validator_id, func.count(Maintenance.id))
-            .filter(
-                Maintenance.validator_id.isnot(None),
-                Maintenance.validation_status.in_(["Conforme", "Aprobado", "Validado"])
-            )
-            .group_by(Maintenance.validator_id)
-            .all()
-        )
-        val_totals: Dict[int, int] = {}
-        for vid, count in inc_val_counts:
-            val_totals[vid] = val_totals.get(vid, 0) + count
-        for vid, count in maint_val_counts:
-            val_totals[vid] = val_totals.get(vid, 0) + count
-
-        if val_totals:
-            lead_vid = max(val_totals, key=lambda k: val_totals.get(k, 0))
-            max_validations = val_totals[lead_vid]
-            lead_validator = db.query(User).filter(User.id == lead_vid).first()
-
-        if not lead_validator:
-            lead_validator = db.query(User).filter(
-                User.role == "Validador",
-                User.is_active == True,
-                User.is_deleted == False,
-                User.username != "validador_demo"
-            ).first()
-
-    if (
-        not lead_validator
-        or getattr(lead_validator, "username", "") == "validador_demo"
-        or "oswaldo" in (getattr(lead_validator, "full_name", "") or "").lower()
-    ):
-        lead_validator = _get_demo_validator_user()
-
-    val_badge = lead_validator.badge_number if (lead_validator and lead_validator.badge_number) else "1234"
-    if designated_val and lead_validator and lead_validator.id == designated_val.id:
-        val_meta2 = f"Firmante Oficial Designado ({max_validations} Validaciones)" if max_validations > 0 else "Firmante Oficial Designado"
-    else:
-        val_meta2 = f"{max_validations} Validaciones Aprobadas" if max_validations > 0 else "Conformidad y Visto Bueno Policial"
+    admin_user, supervisor_user, lead_validator, val_badge, val_meta2 = _resolve_report_signatories(
+        db=db, current_site=current_site, requested_by=requested_by
+    )
 
     firmas_data = [
         [
@@ -2243,81 +2308,9 @@ def generate_cctv_executive_pdf_report(
     # 6. FIRMAS INSTITUCIONALES TRIPARTITAS (HOMOLOGADAS CON INFORME TÉCNICO Y ACTA POLICIAL)
     elements.append(Paragraph("6. CERTIFICACIÓN DE AUDITORÍA Y FIRMAS INSTITUCIONALES", section_h))
 
-    # 1. Administrador del Sistema
-    admin_user = db.query(User).filter(User.role == "Admin").first()
-    if not admin_user:
-        admin_user = db.query(User).filter(User.username.like("%admin%")).first()
-
-    # 2. Supervisor del Contrato
-    supervisor_user = None
-    if requested_by and requested_by.role == "Supervisor":
-        supervisor_user = requested_by
-    else:
-        site_name = current_site.get("name") or current_site.get("full_name")
-        if site_name:
-            supervisor_user = db.query(User).filter(User.role == "Supervisor", User.assigned_site == site_name).first()
-        if not supervisor_user:
-            supervisor_user = db.query(User).filter(User.role == "Supervisor").first()
-
-    # 3. Validador Policial
-    designated_val = db.query(User).filter(
-        User.role == "Validador",
-        User.is_active == True,
-        User.is_executive_signatory == True
-    ).order_by(User.id.desc()).first()
-
-    lead_validator = None
-    max_validations = 0
-
-    if designated_val:
-        lead_validator = designated_val
-        v_inc = db.query(Incident).filter(Incident.validator_id == lead_validator.id, Incident.validation_status.in_(["Conforme", "Aprobado", "Validado"])).count()
-        v_maint = db.query(Maintenance).filter(Maintenance.validator_id == lead_validator.id, Maintenance.validation_status.in_(["Conforme", "Aprobado", "Validado"])).count()
-        max_validations = v_inc + v_maint
-    else:
-        inc_val_counts = (
-            db.query(Incident.validator_id, func.count(Incident.id))
-            .filter(Incident.validator_id.isnot(None), Incident.validation_status.in_(["Conforme", "Aprobado", "Validado"]))
-            .group_by(Incident.validator_id)
-            .all()
-        )
-        maint_val_counts = (
-            db.query(Maintenance.validator_id, func.count(Maintenance.id))
-            .filter(Maintenance.validator_id.isnot(None), Maintenance.validation_status.in_(["Conforme", "Aprobado", "Validado"]))
-            .group_by(Maintenance.validator_id)
-            .all()
-        )
-        val_totals: Dict[int, int] = {}
-        for vid, count in inc_val_counts:
-            val_totals[vid] = val_totals.get(vid, 0) + count
-        for vid, count in maint_val_counts:
-            val_totals[vid] = val_totals.get(vid, 0) + count
-
-        if val_totals:
-            lead_vid = max(val_totals, key=lambda k: val_totals.get(k, 0))
-            max_validations = val_totals[lead_vid]
-            lead_validator = db.query(User).filter(User.id == lead_vid).first()
-
-        if not lead_validator:
-            lead_validator = db.query(User).filter(
-                User.role == "Validador",
-                User.is_active == True,
-                User.is_deleted == False,
-                User.username != "validador_demo"
-            ).first()
-
-    if (
-        not lead_validator
-        or getattr(lead_validator, "username", "") == "validador_demo"
-        or "oswaldo" in (getattr(lead_validator, "full_name", "") or "").lower()
-    ):
-        lead_validator = _get_demo_validator_user()
-
-    val_badge = lead_validator.badge_number if (lead_validator and lead_validator.badge_number) else "1234"
-    if designated_val and lead_validator and lead_validator.id == designated_val.id:
-        val_meta2 = f"Firmante Oficial Designado ({max_validations} Validaciones)" if max_validations > 0 else "Firmante Oficial Designado"
-    else:
-        val_meta2 = f"{max_validations} Validaciones Aprobadas" if max_validations > 0 else "Conformidad y Visto Bueno Policial"
+    admin_user, supervisor_user, lead_validator, val_badge, val_meta2 = _resolve_report_signatories(
+        db=db, current_site=current_site, requested_by=requested_by
+    )
 
     firmas_data = [
         [
@@ -2459,34 +2452,9 @@ def generate_cctv_monthly_site_pdf_report(
         logo_janacis_path = os.path.join(os.getcwd(), "static", "images", "logo_janacis.png")
 
     # Usuarios firmantes (resueltos una sola vez para todo el documento)
-    admin_user = db.query(User).filter(User.role == "Admin").first() or db.query(User).filter(User.username.like("%admin%")).first()
-    supervisor_user = requested_by if (requested_by and requested_by.role == "Supervisor") else None
-    if not supervisor_user:
-        s_name = current_site.get("name") or current_site.get("full_name")
-        if s_name:
-            supervisor_user = db.query(User).filter(User.role == "Supervisor", User.assigned_site == s_name).first()
-        if not supervisor_user:
-            supervisor_user = db.query(User).filter(User.role == "Supervisor").first()
-
-    designated_val = db.query(User).filter(
-        User.role == "Validador",
-        User.is_active == True,
-        User.is_executive_signatory == True
-    ).order_by(User.id.desc()).first()
-    lead_validator = designated_val or db.query(User).filter(
-        User.role == "Validador",
-        User.is_active == True,
-        User.is_deleted == False,
-        User.username != "validador_demo"
-    ).first()
-    if (
-        not lead_validator
-        or getattr(lead_validator, "username", "") == "validador_demo"
-        or "oswaldo" in (getattr(lead_validator, "full_name", "") or "").lower()
-    ):
-        lead_validator = _get_demo_validator_user()
-    val_badge = lead_validator.badge_number if (lead_validator and lead_validator.badge_number) else "1234"
-    val_meta2 = "Firmante Oficial Designado" if designated_val else "Conformidad y Visto Bueno Policial"
+    admin_user, supervisor_user, lead_validator, val_badge, val_meta2 = _resolve_report_signatories(
+        db=db, current_site=current_site, requested_by=requested_by
+    )
 
     closed_statuses = ["Cerrado", "Resuelto", "Validado / Conforme", "Conforme / Validado"]
     elements: List[Any] = []
