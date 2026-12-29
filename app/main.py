@@ -1912,6 +1912,7 @@ def dashboard(
             "ticket_monitoring_points": ticket_monitoring_points,
             "executive_alerts": executive_alerts,
             "chart_operatividad_json": json.dumps(chart_operatividad),
+            "chart_puntos": chart_puntos,
             "chart_puntos_json": json.dumps(chart_puntos),
             "recent_incidents": recent_incidents,
             "recent_maintenances": recent_maintenances,
